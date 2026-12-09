@@ -1,0 +1,27 @@
+@{
+    Layout = "_ShyftLayout";
+    var key = ViewData["PageName"] as string ?? "";
+    var name = key switch
+    {
+        "reviews" => "Review Requests",
+        "team" => "My Team",
+        "hr-requests" => "Requests",
+        "employees" => "Employees",
+        "leave-types" => "Leave Types",
+        "accounts" => "User Accounts",
+        "departments" => "Departments",
+        "logs" => "Activity Log",
+        "notifications" => "Notifications",
+        "balance" => "Leave Balance",
+        "overtime" => "Overtime Request",
+        "undertime" => "Undertime Request",
+        _ => "This page"
+    };
+}
+<div class="page-head">
+    <div>
+        <h2>@name</h2>
+        <p>This page isn't built yet. The dashboards are done first.</p>
+    </div>
+    <a href="/Preview/Dashboard" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")Back to Dashboard</a>
+</div>

@@ -8,6 +8,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
     {
         public int Id { get; set; }
 
+        // Link to the user's Identity account
+        public string? ApplicationUserId { get; set; }
+        public ApplicationUser? ApplicationUser { get; set; }
+
         [Required]
         [StringLength(50)]
         public string FirstName { get; set; } = string.Empty;
@@ -35,7 +39,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         // Navigation property
         public Department? Department { get; set; }
 
-        // Navigation properties
         public ICollection<LeaveBalance> LeaveBalances { get; set; }
             = new List<LeaveBalance>();
 

@@ -1,0 +1,64 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.DeptHeadDashModel
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Dashboard";
+    var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
+    var nameData = new ViewDataDictionary(ViewData) { ["ShowName"] = true };
+}
+
+<section class="section" aria-labelledby="ov">
+    <div class="section-head">
+        <h2 id="ov">Overview</h2>
+        <a href="/LeaveRequest/Create" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
+    </div>
+    <div class="stats-grid">
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("users")</span>@Model.DeptName Employees</div>
+            <span class="stat-value">@Model.Employees</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("umbrella")</span>On Leave Today</div>
+            <span class="stat-value">@Model.OnLeaveToday</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("clock")</span>Waiting for My Review</div>
+            <span class="stat-value">@Model.Queue.Count</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("check")</span>Reviewed by Me</div>
+            <span class="stat-value">@Model.ReviewedCount</span>
+        </div>
+    </div>
+</section>
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="wr">
+        <div class="panel-head"><h2 id="wr">Waiting for My Review</h2><a href="@(preview ? "/Preview/Reviews" : "#")" class="linklike">View All</a></div>
+        <ul class="list">
+            @if (!Model.Queue.Any())
+            {
+                <li class="empty">All caught up. No requests are waiting for your review.</li>
+            }
+            @foreach (var r in Model.Queue.Take(4))
+            {
+                <partial name="~/Views/Shared/Shyft/_ReviewRow.cshtml" model="r" />
+            }
+        </ul>
+        <h3 class="subhead">My Recent Recommendations</h3>
+        <ul class="list">
+            @if (!Model.RecentReviewed.Any())
+            {
+                <li class="empty">You haven’t reviewed any requests yet.</li>
+            }
+            @foreach (var r in Model.RecentReviewed)
+            {
+                <partial name="~/Views/Shared/Shyft/_RequestRow.cshtml" model="r" view-data="nameData" />
+            }
+        </ul>
+    </section>
+    <section class="card panel panel-narrow" aria-labelledby="wk">
+        <div class="panel-head"><h2 id="wk">@Model.DeptName This Week</h2></div>
+        <partial name="~/Views/Shared/Shyft/_WeekLeave.cshtml" model="Model.Week" />
+    </section>
+</div>

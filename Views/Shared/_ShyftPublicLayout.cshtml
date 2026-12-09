@@ -1,0 +1,29 @@
+@* Pages anyone can open without logging in (About / Contact).
+   Same dark Shyft look, with a slim top bar instead of the sidebar. *@
+@{
+    var loginUrl = ViewData["LoginUrl"] as string ?? "/Preview/Login";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · shyft.</title>
+    <link rel="icon" type="image/png" href="~/images/shyft-mark-dark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/css/shyft.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="public-bar">
+        <a href="@loginUrl" aria-label="shyft. log in"><img src="~/images/shyft-logo-pill.png" alt="shyft." class="public-logo" /></a>
+        <a href="@loginUrl" class="btn btn-primary btn-sm">Log in</a>
+    </header>
+    <main id="main" class="main public-main" tabindex="-1">
+        @RenderBody()
+    </main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

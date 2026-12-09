@@ -1,0 +1,727 @@
+﻿
+@model Employee_Leave_and_Overtime_Management_System.ViewModels.AdminDashboardViewModel
+
+@{
+    Layout = null;
+    ViewData["Title"] = "Admin Dashboard";
+
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "Good morning" :
+                   hour < 18 ? "Good afternoon" : "Good evening";
+
+    var recentAccounts = Model.RecentAccounts ??
+        new List<Employee_Leave_and_Overtime_Management_System.ViewModels.AdminRecentAccountViewModel>();
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shyft. | Admin Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #fffaf6;
+            color: #252525;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+        }
+
+        a { text-decoration: none; }
+
+        .sidebar {
+            width: 190px;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: #fff;
+            border-right: 1px solid #eee7e0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .brand {
+            height: 50px;
+            background: #222;
+            color: white;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 23px;
+            font-weight: 800;
+            margin-bottom: 26px;
+        }
+
+        .brand span { color: #ff9000; }
+
+        .menu-label {
+            color: #999;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin: 12px 10px;
+        }
+
+        .menu-link {
+            min-height: 39px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            border-radius: 9px;
+            margin-bottom: 5px;
+            color: #333;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .menu-link i {
+            font-size: 16px;
+            width: 17px;
+        }
+
+        .menu-link:hover {
+            background: #fff1df;
+            color: #d97800;
+        }
+
+        .menu-link.active {
+            background: #ff9000;
+            color: #171717;
+            font-weight: 700;
+        }
+
+        .menu-badge {
+            margin-left: auto;
+            background: #ffca00;
+            padding: 3px 6px;
+            border-radius: 5px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .sidebar-bottom {
+            margin-top: auto;
+            border-top: 1px solid #eee7e0;
+            padding-top: 12px;
+        }
+
+        .logout-button {
+            width: 100%;
+            border: 0;
+            background: transparent;
+            padding: 11px 12px;
+            display: flex;
+            gap: 11px;
+            align-items: center;
+            color: #333;
+            font-size: 12px;
+            text-align: left;
+        }
+
+        .logout-button:hover {
+            background: #fff1df;
+            border-radius: 8px;
+        }
+
+        .main {
+            margin-left: 190px;
+            min-height: 100vh;
+            padding: 27px 31px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 34px;
+        }
+
+        .greeting {
+            font-size: 22px;
+            font-weight: 700;
+            margin: 0 0 5px;
+        }
+
+        .date {
+            font-size: 11px;
+            color: #888;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .search {
+            width: 340px;
+            height: 41px;
+            background: white;
+            border: 1px solid #eee5dc;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            padding: 0 13px;
+        }
+
+        .search i { color: #888; }
+
+        .search input {
+            width: 100%;
+            border: 0;
+            outline: none;
+            padding-left: 10px;
+            font-size: 11px;
+            background: transparent;
+        }
+
+        .notification {
+            width: 41px;
+            height: 41px;
+            border: 1px solid #eee5dc;
+            background: white;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+            position: relative;
+            font-size: 17px;
+        }
+
+        .notification-dot {
+            width: 7px;
+            height: 7px;
+            background: #e53935;
+            border-radius: 50%;
+            position: absolute;
+            top: 7px;
+            right: 7px;
+        }
+
+        .profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 160px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #ffcc00;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+        }
+
+        .profile-name { font-size: 11px; font-weight: 700; }
+        .profile-role { font-size: 10px; color: #888; margin-top: 3px; }
+
+        .overview-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 17px;
+        }
+
+        .section-title {
+            font-size: 17px;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .create-button {
+            background: #ff9000;
+            color: #171717;
+            border: 0;
+            border-radius: 8px;
+            padding: 11px 16px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .create-button:hover {
+            background: #e98700;
+            color: #171717;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: white;
+            border: 1px solid #eee7e0;
+            border-radius: 11px;
+            min-height: 115px;
+            padding: 17px 18px;
+            color: #252525;
+        }
+
+        .stat-card.warning {
+            background: #fff8e3;
+            border-color: #ffca00;
+        }
+
+        .stat-heading {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 9px;
+        }
+
+        .stat-icon {
+            width: 33px;
+            height: 33px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            background: #fff0dc;
+            color: #ed8500;
+            font-size: 16px;
+        }
+
+        .warning .stat-icon {
+            background: #ffdc00;
+            color: #806600;
+        }
+
+        .stat-label {
+            color: #555;
+            font-size: 11px;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .assign-link {
+            display: block;
+            text-align: right;
+            color: #b96a00;
+            text-decoration: underline;
+            font-size: 10px;
+            font-weight: 700;
+            margin-top: -4px;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1.35fr .9fr;
+            gap: 17px;
+        }
+
+        .panel {
+            background: white;
+            border: 1px solid #eee7e0;
+            border-radius: 11px;
+            padding: 19px;
+            min-width: 0;
+        }
+
+        .panel-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .panel-link {
+            color: #b96a00;
+            text-decoration: underline;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .account-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .account-table th {
+            color: #777;
+            font-size: 9px;
+            font-weight: 600;
+            text-align: left;
+            text-transform: uppercase;
+            padding: 11px 7px;
+            border-bottom: 1px solid #eee8e2;
+        }
+
+        .account-table td {
+            font-size: 10px;
+            padding: 13px 7px;
+            border-bottom: 1px solid #f0ebe6;
+            vertical-align: middle;
+        }
+
+        .account-table tr:last-child td { border-bottom: 0; }
+
+        .user-name { font-weight: 700; font-size: 10px; }
+        .user-email { color: #888; font-size: 9px; margin-top: 4px; }
+
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            font-size: 9px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .approved { background: #e1f3e2; color: #247d3d; }
+        .pending { background: #fff0d5; color: #a56300; }
+        .inactive { background: #eee; color: #666; }
+
+        .empty-state {
+            min-height: 260px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: #888;
+            padding: 25px;
+        }
+
+        .empty-state i {
+            font-size: 30px;
+            color: #e99a43;
+            margin-bottom: 12px;
+        }
+
+        .empty-state strong {
+            font-size: 12px;
+            color: #555;
+            margin-bottom: 6px;
+        }
+
+        .empty-state p {
+            font-size: 10px;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .footer {
+            text-align: center;
+            color: #999;
+            font-size: 10px;
+            margin-top: 28px;
+        }
+
+        @@media (max-width: 1100px) {
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .content-grid { grid-template-columns: 1fr; }
+        }
+
+        @@media (max-width: 760px) {
+            .sidebar { width: 65px; padding: 10px 7px; }
+            .brand { font-size: 0; }
+            .brand::before { content: "S"; font-size: 22px; }
+            .menu-label { display: none; }
+            .menu-link { justify-content: center; font-size: 0; padding: 12px 5px; }
+            .menu-link i { font-size: 18px; }
+            .menu-badge { display: none; }
+            .logout-button { justify-content: center; font-size: 0; }
+            .main { margin-left: 65px; padding: 20px 13px; }
+            .header { flex-direction: column; align-items: flex-start; }
+            .header-right { width: 100%; flex-wrap: wrap; }
+            .search { width: 100%; order: 5; }
+            .profile { margin-left: auto; }
+        }
+
+        @@media (max-width: 430px) {
+            .stats { gap: 9px; }
+            .stat-card { padding: 12px; }
+            .stat-number { font-size: 26px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <i class="bi bi-arrow-repeat"></i>&nbsp; Shyft<span>.</span>
+        </div>
+
+        <div class="menu-label">MAIN MENU</div>
+
+        <a asp-controller="Admin" asp-action="Index" class="menu-link active">
+            <i class="bi bi-grid"></i> Dashboard
+        </a>
+
+        <a asp-controller="Admin" asp-action="UserAccounts" class="menu-link">
+            <i class="bi bi-people"></i> User Accounts
+            @if (Model.PendingRegistrations > 0)
+            {
+                <span class="menu-badge">@Model.PendingRegistrations</span>
+            }
+        </a>
+
+        <a href="@Url.Action("Roles", "AdminTools")" class="menu-link">
+    <i class="bi bi-shield"></i> Roles
+</a>
+
+        <a asp-controller="Departments" asp-action="Index" class="menu-link">
+            <i class="bi bi-building"></i> Departments
+        </a>
+
+        <a asp-controller="AdminTools" asp-action="ActivityLogs" class="menu-link">
+            <i class="bi bi-list-check"></i> Activity Logs
+        </a>
+
+        <a asp-controller="AdminTools" asp-action="SystemSettings" class="menu-link">
+            <i class="bi bi-gear"></i> System Settings
+        </a>
+
+        <a asp-controller="AdminTools" asp-action="SystemReports" class="menu-link">
+            <i class="bi bi-bar-chart"></i> System Reports
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="#" class="menu-link">
+                <i class="bi bi-sun"></i> Profile Settings
+            </a>
+
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="logout-button">
+                    <i class="bi bi-box-arrow-right"></i> Sign Out
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main">
+
+        <header class="header">
+            <div>
+                <h1 class="greeting">@greeting, Administrator</h1>
+                <div class="date">@DateTime.Now.ToString("dddd, MMMM dd, yyyy")</div>
+            </div>
+
+            <div class="header-right">
+                <div class="search">
+                    <i class="bi bi-search"></i>
+                    <input id="dashboardSearch"
+                           type="text"
+                           placeholder="Search employees, requests..." />
+                </div>
+
+                <a asp-controller="Admin"
+                   asp-action="PendingRegistrations"
+                   class="notification"
+                   title="Pending registrations">
+                    <i class="bi bi-bell"></i>
+                    @if (Model.PendingRegistrations > 0)
+                    {
+                        <span class="notification-dot"></span>
+                    }
+                </a>
+
+                <div class="profile">
+                    <div class="avatar">AD</div>
+                    <div>
+                        <div class="profile-name">System Administrator</div>
+                        <div class="profile-role">System Administrator</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="overview-heading">
+            <h2 class="section-title">Overview</h2>
+
+            <a asp-controller="Admin"
+               asp-action="UserAccounts"
+               class="create-button">
+                <i class="bi bi-plus-lg"></i> &nbsp; Create Account
+            </a>
+        </div>
+
+        <section class="stats">
+
+            <div class="stat-card">
+                <div class="stat-heading">
+                    <div class="stat-icon"><i class="bi bi-people"></i></div>
+                    <span class="stat-label">Total Accounts</span>
+                </div>
+                <div class="stat-number">@Model.TotalAccounts</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-heading">
+                    <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+                    <span class="stat-label">Active Accounts</span>
+                </div>
+                <div class="stat-number">@Model.ActiveAccounts</div>
+            </div>
+
+            <a asp-controller="Departments" asp-action="Index" class="text-decoration-none">
+                <div class="stat-card">
+                    <div class="stat-heading">
+                        <div class="stat-icon"><i class="bi bi-building"></i></div>
+                        <span class="stat-label">Departments</span>
+                    </div>
+                    <div class="stat-number">@Model.TotalDepartments</div>
+                </div>
+            </a>
+
+            <div class="stat-card warning">
+                <div class="stat-heading">
+                    <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+                    <span class="stat-label">Departments Without a Head</span>
+                </div>
+                <div class="stat-number">@Model.DepartmentsWithoutHead</div>
+                <a asp-controller="Departments" asp-action="Index" class="assign-link">
+                    Assign head
+                </a>
+            </div>
+
+        </section>
+
+        <section class="content-grid">
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3 class="panel-title">Recent Account Changes</h3>
+
+                    <a asp-controller="Admin"
+                       asp-action="UserAccounts"
+                       class="panel-link">
+                        Manage Accounts
+                    </a>
+                </div>
+
+                @if (recentAccounts.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="account-table" id="recentAccountsTable">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Department</th>
+                                    <th>Change</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var account in recentAccounts)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="user-name">@account.FullName</div>
+                                            <div class="user-email">@account.Email</div>
+                                        </td>
+                                        <td>@account.Role</td>
+                                        <td>@account.Department</td>
+                                        <td>@account.Change</td>
+                                        <td>
+                                            @if (account.Status == "Approved")
+                                            {
+                                                <span class="status approved">Active</span>
+                                            }
+                                            else if (account.Status == "Pending")
+                                            {
+                                                <span class="status pending">Pending</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="status inactive">@account.Status</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-people"></i>
+                        <strong>No Account Records Yet</strong>
+                        <p>Approved employee account records will appear here.</p>
+                    </div>
+                }
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3 class="panel-title">Activity Log</h3>
+
+                    <a asp-controller="AdminTools"
+                       asp-action="ActivityLogs"
+                       class="panel-link">
+                        View All
+                    </a>
+                </div>
+
+                <div class="empty-state">
+                    <i class="bi bi-clock-history"></i>
+                    <strong>No Activity Logs Yet</strong>
+                    <p>
+                        Administrator actions and system activities
+                        will appear here when activity logging is implemented.
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+        <footer class="footer">
+            shyft. | Employee Leave and Overtime Management System
+        </footer>
+
+    </main>
+
+    <script>
+        const search = document.getElementById("dashboardSearch");
+
+        if (search) {
+            search.addEventListener("input", function () {
+                const value = this.value.toLowerCase();
+
+                document.querySelectorAll("#recentAccountsTable tbody tr")
+                    .forEach(row => {
+                        row.style.display =
+                            row.textContent.toLowerCase().includes(value)
+                                ? "" : "none";
+                    });
+            });
+        }
+    </script>
+
+</body>
+</html>

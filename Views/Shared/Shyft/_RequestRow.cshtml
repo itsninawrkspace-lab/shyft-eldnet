@@ -1,0 +1,15 @@
+@* One request in a list. ViewData["ShowName"] = true adds the owner's name. *@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.RequestRowModel
+@{
+    var showName = ViewData["ShowName"] is true;
+    var shortStatus = ShyftUi.ShortStatus(Model.Status);
+}
+<li class="list-row list-row-center">
+    <span class="icon-tile icon-tile-lg">@ShyftIcons.Get(Model.Icon)</span>
+    <div class="list-row-main">
+        <span class="strong">@(showName ? Model.OwnerName + " · " : "")@Model.Title</span>
+        <span class="muted small">@Model.When</span>
+    </div>
+    <span class="small">@Model.Length</span>
+    <span class="badge @ShyftUi.BadgeClass(shortStatus)" title="@ShyftUi.FullStatus(Model.Status)">@shortStatus</span>
+</li>

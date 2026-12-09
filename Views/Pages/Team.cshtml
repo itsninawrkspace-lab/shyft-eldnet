@@ -1,0 +1,53 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.TeamPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "My Team";
+}
+
+<div class="page-head">
+    <div>
+        <h2>My Team · @Model.DeptName</h2>
+        <p>Who is in your department and who is out today.</p>
+    </div>
+</div>
+
+<section class="card panel">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Employee</th>
+                    <th scope="col">Position</th>
+                    <th scope="col">Today</th>
+                    @foreach (var t in Model.LeaveTypes)
+                    {
+                        <th scope="col">@t left</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model.Members)
+                {
+                    <tr>
+                        <td><span class="strong block">@m.Name</span><span class="muted xsmall">@m.EmployeeId@(m.IsYou ? " · You" : "")</span></td>
+                        <td>@m.Position</td>
+                        <td>
+                            @if (m.OnLeaveToday)
+                            {
+                                <span class="badge badge-neutral">On leave</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-approved">Active</span>
+                            }
+                        </td>
+                        @foreach (var left in m.DaysLeft)
+                        {
+                            <td>@left.ToString("0.#")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

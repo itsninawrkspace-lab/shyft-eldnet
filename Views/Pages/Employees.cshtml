@@ -1,0 +1,88 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.EmployeesPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Employees";
+}
+
+<div class="page-head">
+    <div>
+        <h2>Employees &amp; Leave Credits</h2>
+        <p>Remaining / yearly credits per leave type. HR can adjust credits; accounts are managed by the Admin.</p>
+    </div>
+</div>
+
+@if (TempData["Error"] is string err)
+{
+    <div class="notice notice-error" role="alert">@err</div>
+}
+
+<section class="card panel">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Employee</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Role</th>
+                    @foreach (var t in Model.LeaveTypes)
+                    {
+                        <th scope="col">@t</th>
+                    }
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in Model.Employees)
+                {
+                    <tr>
+                        <td><span class="strong block">@e.Name</span><span class="muted xsmall">@e.EmployeeId · @e.Position</span></td>
+                        <td>@e.Department</td>
+                        <td>
+                            @if (e.Active)
+                            {
+                                @e.RoleLabel
+                            }
+                            else
+                            {
+                                <span class="badge badge-neutral">Inactive</span>
+                            }
+                        </td>
+                        @foreach (var c in e.Credits)
+                        {
+                            <td>@c.Left.ToString("0.#") / @c.Total.ToString("0.#")</td>
+                        }
+                        <td><button type="button" class="btn btn-outline-plain btn-sm" data-open="credits-@e.Id">Adjust</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@* One "Adjust Credits" pop-up per employee, hidden until Adjust is clicked. *@
+@foreach (var e in Model.Employees)
+{
+    <div class="modal-backdrop" id="credits-@e.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="t-@e.Id" method="post" action="/Preview/Credits/@e.Id" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="t-@e.Id">Adjust Credits · @e.Name</h2>
+                    <p class="muted small">Set the yearly credits. It can’t go below what is already used.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            @foreach (var c in e.Credits)
+            {
+                <div class="field">
+                    <label for="c-@e.Id-@c.TypeId">@c.TypeName (used @c.Used.ToString("0.#"))</label>
+                    <input id="c-@e.Id-@c.TypeId" name="totals[@c.TypeId]" type="number" min="@c.Used" max="365" step="0.5" value="@c.Total" required />
+                </div>
+            }
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Credits</button>
+            </div>
+        </form>
+    </div>
+}

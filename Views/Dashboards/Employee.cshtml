@@ -1,0 +1,64 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.EmployeeDashModel
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Dashboard";
+    var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
+    var myRequestsUrl = preview ? "/Preview/Index" : "/LeaveRequest";
+}
+
+<section class="section" aria-labelledby="ov">
+    <div class="section-head"><h2 id="ov">Overview</h2></div>
+    <div class="stats-grid">
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("clock")</span>Pending Requests</div>
+            <span class="stat-value">@Model.Pending</span>
+            <span class="muted small">@(Model.Returned > 0 ? $"{ShyftUi.Plural(Model.Returned, "request")} returned to you" : "Waiting for review")</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("calendar")</span>Remaining Days</div>
+            <span class="stat-value">@Model.DaysLeft.ToString("0.#")<span class="stat-of">/@Model.DaysTotal.ToString("0.#")</span></span>
+            <div class="progress" role="progressbar" aria-label="Leave days remaining" aria-valuenow="@Model.PercentLeft" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" style="width:@(Model.PercentLeft)%"></div>
+            </div>
+        </div>
+        <div class="card cta-card">
+            <span class="cta-title">Need time off?</span>
+            <span class="cta-text">File leave, overtime or undertime in under a minute.</span>
+            <a href="/LeaveRequest/Create" class="btn btn-primary btn-block">@ShyftIcons.Get("plus")Request Time Off</a>
+            <div class="cta-links">
+                <a href="@(preview ? "/Preview/Overtime" : "#")" class="btn btn-ghost-dark">Overtime</a>
+                <a href="@(preview ? "/Preview/Undertime" : "#")" class="btn btn-ghost-dark">Undertime</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="rr">
+        <div class="panel-head"><h2 id="rr">Recent Requests</h2><a href="@myRequestsUrl" class="linklike">View All</a></div>
+        <ul class="list">
+            @if (!Model.Recent.Any())
+            {
+                <li class="empty">You haven’t filed any requests yet.</li>
+            }
+            @foreach (var r in Model.Recent)
+            {
+                <partial name="~/Views/Shared/Shyft/_RequestRow.cshtml" model="r" />
+            }
+        </ul>
+    </section>
+    <section class="card panel panel-narrow" aria-labelledby="sa">
+        <div class="panel-head"><h2 id="sa">Schedule &amp; Availability</h2></div>
+        <partial name="~/Views/Shared/Shyft/_WeekLeave.cshtml" model="Model.Week" />
+        <div class="balances">
+            <h3 class="label">My balances</h3>
+            <dl>
+                @foreach (var b in Model.Balances)
+                {
+                    <div class="balance-row"><dt>@b.Name</dt><dd>@b.Left.ToString("0.#") of @b.Total.ToString("0.#") days</dd></div>
+                }
+            </dl>
+        </div>
+    </section>
+</div>

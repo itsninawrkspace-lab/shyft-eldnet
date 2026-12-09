@@ -1,0 +1,112 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.LeaveRequestFormViewModel
+@{
+    Layout = "_ShyftLayout";
+    var editing = Model.EditId != null;   // revising a Returned request
+    ViewData["Title"] = editing ? $"Edit Request #{Model.EditId}" : "Request Time Off";
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+@section Styles {
+    <style>
+        .request-card { max-width: 560px; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+        .days-preview { font-size: 15px; color: var(--text-muted-dark); }
+        .days-preview strong { color: var(--yellow); }
+        .form-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    </style>
+}
+
+<div class="page-head">
+    <div>
+        <h2>@ViewData["Title"]</h2>
+        <p>@(editing ? "Saving sends it for review again. " : "")@Model.RouteNote</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")My Requests</a>
+</div>
+
+<form asp-action="Create" method="post" class="card request-card" novalidate>
+    @if (editing)
+    {
+        <input type="hidden" asp-for="EditId" />
+        @if (Model.ReturnNote != null)
+        {
+            <div class="notice notice-warn" role="status"><strong>What needs to change</strong> · @Model.ReturnNote</div>
+        }
+    }
+    else
+    {
+        <partial name="~/Views/Shared/Shyft/_RequestTypeTabs.cshtml" model="@("Leave")" />
+    }
+    <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+
+    @if (!Model.LeaveTypes.Any())
+    {
+        <div class="remark">
+            <strong>No leave types yet</strong>
+            HR or the Admin needs to add leave types (like Vacation or Sick Leave) before anyone can file leave.
+        </div>
+    }
+
+    <div class="field">
+        <label asp-for="LeaveTypeId"></label>
+        <select asp-for="LeaveTypeId">
+            <option value="">Select a leave type</option>
+            @foreach (var type in Model.LeaveTypes)
+            {
+                <option value="@type.Id">
+                    @type.Name (@type.DaysLeft.ToString("0.#") days left)
+                </option>
+            }
+        </select>
+        <span asp-validation-for="LeaveTypeId" class="field-error"></span>
+    </div>
+
+    <div class="date-row">
+        <div class="field">
+            <label asp-for="StartDate"></label>
+            <input asp-for="StartDate" type="date" min="@today" />
+        </div>
+        <div class="field">
+            <label asp-for="EndDate"></label>
+            <input asp-for="EndDate" type="date" min="@today" />
+        </div>
+    </div>
+    <span asp-validation-for="StartDate" class="field-error"></span>
+    <span asp-validation-for="EndDate" class="field-error"></span>
+    <p class="days-preview" id="days-preview" aria-live="polite"></p>
+
+    <div class="field">
+        <label asp-for="Reason"></label>
+        <textarea asp-for="Reason" maxlength="500" placeholder="Add a short reason for your reviewer"></textarea>
+        <span asp-validation-for="Reason" class="field-error"></span>
+    </div>
+
+    <div class="form-actions">
+        <a asp-action="Index" class="btn btn-outline-plain">Cancel</a>
+        <button type="submit" class="btn btn-primary">@(editing ? "Resubmit Request" : "Submit Request")</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // Shows "3 days" under the dates and keeps "To" from going before "From".
+        (function () {
+            const from = document.getElementById('StartDate');
+            const to = document.getElementById('EndDate');
+            const out = document.getElementById('days-preview');
+
+            function update() {
+                if (from.value) to.min = from.value;
+                if (!from.value || !to.value || to.value < from.value) { out.textContent = ''; return; }
+                const days = Math.round((Date.parse(to.value) - Date.parse(from.value)) / 864e5) + 1;
+                out.innerHTML = 'Length: <strong>' + days + (days === 1 ? ' day' : ' days') + '</strong>';
+            }
+
+            from.addEventListener('change', function () {
+                if (to.value && to.value < from.value) to.value = from.value;
+                update();
+            });
+            to.addEventListener('change', update);
+            update();
+        })();
+    </script>
+}

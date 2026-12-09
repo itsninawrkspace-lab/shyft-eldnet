@@ -1,0 +1,91 @@
+﻿
+@model Employee_Leave_and_Overtime_Management_System.ViewModels.SystemSettingsViewModel
+
+@{
+    Layout = null;
+    ViewData["Title"] = "System Settings";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shyft. | System Settings</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        body { background:#fffaf6; font-family:Arial,sans-serif; }
+        .main { margin-left:190px; padding:35px; }
+        .sidebar { position:fixed; width:190px; height:100vh; background:white; border-right:1px solid #eee; padding:18px; }
+        .brand { background:#222; color:white; text-align:center; padding:15px; border-radius:10px; font-size:22px; font-weight:bold; margin-bottom:25px; }
+        .brand span { color:#ff9000; }
+        .nav-link { color:#333; padding:12px; font-size:13px; }
+        .nav-link.active { background:#ff9000; color:#111; border-radius:8px; }
+        .panel { background:white; border:1px solid #eee5dc; border-radius:12px; padding:28px; margin-top:25px; max-width:850px; }
+        .form-label { font-weight:600; font-size:13px; }
+        .form-control { padding:11px; font-size:13px; }
+        .save-button { background:#ff9000; border:0; padding:11px 22px; font-weight:bold; }
+        @@media(max-width:700px) { .sidebar { width:65px; padding:7px; } .brand { font-size:0; } .brand:before { content:"S";font-size:22px; } .nav-link { font-size:0; } .main { margin-left:65px; padding:15px; } }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">Shyft<span>.</span></div>
+        <a class="nav-link" asp-controller="Admin" asp-action="Index">Dashboard</a>
+        <a class="nav-link" asp-controller="Admin" asp-action="UserAccounts">User Accounts</a>
+        <a class="nav-link" asp-controller="Departments" asp-action="Index">Departments</a>
+        <a class="nav-link" asp-controller="AdminTools" asp-action="ActivityLogs">Activity Logs</a>
+        <a class="nav-link active" asp-controller="AdminTools" asp-action="SystemSettings">System Settings</a>
+        <a class="nav-link" asp-controller="AdminTools" asp-action="SystemReports">System Reports</a>
+        <hr />
+        <a class="nav-link" asp-controller="Admin" asp-action="Index">Back to Dashboard</a>
+    </aside>
+
+    <main class="main">
+        <h2 class="fw-bold">System Settings</h2>
+        <p class="text-secondary">Configure the basic settings of the Shyft system.</p>
+
+        <div class="panel">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+            }
+
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <form asp-controller="AdminTools" asp-action="SystemSettings" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="mb-4">
+                    <label asp-for="SystemName" class="form-label">System Name</label>
+                    <input asp-for="SystemName" class="form-control" />
+                    <span asp-validation-for="SystemName" class="text-danger"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="LeaveYear" class="form-label">Leave Year</label>
+                    <input asp-for="LeaveYear" type="number" class="form-control" />
+                    <span asp-validation-for="LeaveYear" class="text-danger"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="ReminderDays" class="form-label">Reminder Days</label>
+                    <input asp-for="ReminderDays" type="number" min="0" max="365" class="form-control" />
+                    <span asp-validation-for="ReminderDays" class="text-danger"></span>
+                    <small class="text-secondary">Number of days before a reminder is due.</small>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input asp-for="AllowNewRegistrations" class="form-check-input" />
+                    <label asp-for="AllowNewRegistrations" class="form-check-label">
+                        Allow New Registrations
+                    </label>
+                </div>
+
+                <button type="submit" class="btn save-button">Save Settings</button>
+                <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+            </form>
+        </div>
+    </main>
+</body>
+</html>

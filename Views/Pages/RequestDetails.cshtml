@@ -1,0 +1,102 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.RequestDetailsModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = $"Request #{Model.Id}";
+    var shortStatus = ShyftUi.ShortStatus(Model.Status);
+}
+
+<div class="page-head">
+    <div>
+        <h2>@Model.Title · #@Model.Id</h2>
+        <p>Filed @Model.FiledAt.ToString("MMMM d, yyyy · h:mm tt") · Reviewed by @Model.ReviewPath</p>
+    </div>
+    <div class="actions">
+        <a href="@Model.BackUrl" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")@Model.BackLabel</a>
+        @if (Model.CanEdit)
+        {
+            <a href="/Preview/Edit/@Model.Id" class="btn btn-primary">Edit &amp; Resubmit</a>
+        }
+        @if (Model.CanCancel)
+        {
+            <button type="button" class="btn btn-outline-plain btn-danger-text" data-open="cancel-@Model.Id">Cancel Request</button>
+        }
+    </div>
+</div>
+
+@if (Model.LatestRemark != null && (Model.Status == "Returned" || Model.Status == "Rejected"))
+{
+    <div class="notice @(Model.Status == "Rejected" ? "notice-error" : "notice-warn")" role="status">
+        <strong>@(Model.Status == "Returned" ? "What needs to change" : "Reason for rejection")</strong> · @Model.LatestRemarkBy: “@Model.LatestRemark”
+        @if (Model.CanEdit)
+        {
+            <span> Fix it and resubmit, or cancel the request.</span>
+        }
+    </div>
+}
+
+<div class="details-grid">
+    <section class="card panel" aria-labelledby="req-h">
+        <div class="panel-head">
+            <h2 id="req-h">Request</h2>
+            <span class="badge @ShyftUi.BadgeClass(shortStatus)">@ShyftUi.FullStatus(Model.Status)</span>
+        </div>
+        <dl class="detail-list">
+            <div><dt>Type</dt><dd><span class="icon-tile">@ShyftIcons.Get(Model.Icon)</span>@Model.Title</dd></div>
+            <div><dt>@(Model.Kind == "Leave" ? "Dates" : "Date and time")</dt><dd>@Model.When</dd></div>
+            <div><dt>Length</dt><dd>@Model.Length</dd></div>
+            <div><dt>Reason</dt><dd>“@Model.Reason”</dd></div>
+            <div>
+                <dt>Dept Head</dt>
+                <dd>
+                    @if (Model.Recommendation == "None")
+                    {
+                        <span class="muted">No recommendation yet</span>
+                    }
+                    else
+                    {
+                        <span class="badge @ShyftUi.BadgeClass(Model.Recommendation)">@Model.Recommendation</span>
+                    }
+                </dd>
+            </div>
+            @if (!Model.IsMine)
+            {
+                <div><dt>Employee</dt><dd>@Model.OwnerName<span class="muted small block">@Model.OwnerEmployeeId · @Model.OwnerPosition · @Model.OwnerDept</span></dd></div>
+            }
+        </dl>
+    </section>
+
+    <section class="card panel" aria-labelledby="hist-h">
+        <div class="panel-head"><h2 id="hist-h">History</h2></div>
+        <ol class="timeline">
+            @foreach (var h in Model.History)
+            {
+                <li class="tone-@h.Tone">
+                    <div>
+                        <span class="strong block">@h.Text</span>
+                        <span class="muted small">@(h.By == "System" ? "Shyft (automatic)" : h.By) · @h.At.ToString("MMM d, yyyy · h:mm tt")</span>
+                    </div>
+                </li>
+            }
+        </ol>
+    </section>
+</div>
+
+@if (Model.CanCancel)
+{
+    <div class="modal-backdrop" id="cancel-@Model.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cn-@Model.Id" method="post" action="/Preview/Cancel/@Model.Id?back=@Uri.EscapeDataString("/Preview/Details/" + Model.Id)">
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="cn-@Model.Id">Cancel request #@Model.Id?</h2>
+                    <p class="muted small">@Model.Title · @Model.When. Reviewers will no longer see it. This can’t be undone; file a new request if you need it again.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Keep Request</button>
+                <button type="submit" class="btn btn-danger">Cancel Request</button>
+            </div>
+        </form>
+    </div>
+}

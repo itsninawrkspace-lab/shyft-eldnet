@@ -1,0 +1,17 @@
+@* Leave / Overtime / Undertime switcher at the top of each request form (as in the prototype).
+   Model = the kind being filed. Shown only in the preview until the real pages exist. *@
+@model string
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
+    var kinds = new[] { ("Leave", "/Preview/Create"), ("Overtime", "/Preview/Overtime"), ("Undertime", "/Preview/Undertime") };
+}
+@if (preview)
+{
+    <nav class="type-tabs" aria-label="Request type">
+        @foreach (var (kind, url) in kinds)
+        {
+            <a class="type-tab" href="@url" aria-current="@(kind == Model ? "page" : null)">@kind</a>
+        }
+    </nav>
+}

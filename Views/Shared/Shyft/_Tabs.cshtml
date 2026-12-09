@@ -1,0 +1,13 @@
+@model List<Employee_Leave_and_Overtime_Management_System.ViewModel.TabModel>
+<div class="tabs" role="tablist">
+    @foreach (var t in Model)
+    {
+        <a role="tab" class="tab" href="@t.Url" aria-selected="@(t.Selected ? "true" : "false")">
+            @t.Label
+            @if (t.Count > 0)
+            {
+                <span class="count">@t.Count</span>
+            }
+        </a>
+    }
+</div>

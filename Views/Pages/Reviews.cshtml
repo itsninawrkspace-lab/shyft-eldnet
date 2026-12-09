@@ -1,0 +1,41 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.ReviewsPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Review Requests";
+    var nameData = new ViewDataDictionary(ViewData) { ["ShowName"] = true };
+}
+
+<div class="page-head">
+    <div>
+        <h2>Review Requests</h2>
+        <p>You recommend; HR makes the final decision. A reason is required to reject or return.</p>
+    </div>
+</div>
+
+<section class="card panel">
+    <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="Model.Tabs" />
+    <ul class="list">
+        @if (Model.Tab == "Waiting")
+        {
+            if (!Model.Waiting.Any())
+            {
+                <li class="empty">All caught up. No requests are waiting for your review.</li>
+            }
+            foreach (var r in Model.Waiting)
+            {
+                <partial name="~/Views/Shared/Shyft/_ReviewRow.cshtml" model="r" />
+            }
+        }
+        else
+        {
+            if (!Model.Reviewed.Any())
+            {
+                <li class="empty">You haven’t reviewed any requests yet.</li>
+            }
+            foreach (var r in Model.Reviewed)
+            {
+                <partial name="~/Views/Shared/Shyft/_RequestRow.cshtml" model="r" view-data="nameData" />
+            }
+        }
+    </ul>
+</section>

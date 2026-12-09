@@ -1,0 +1,50 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.LogsPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Activity Log";
+}
+
+<div class="page-head">
+    <div>
+        <h2>Activity Log</h2>
+        <p>Every account change and every HR and Department Head decision, newest first. Entries can’t be edited or deleted.</p>
+    </div>
+</div>
+
+<section class="card panel">
+    <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="Model.Tabs" />
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Who</th>
+                    <th scope="col">What happened</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Rows.Any())
+                {
+                    <tr><td colspan="5" class="muted">Nothing has been recorded yet.</td></tr>
+                }
+                @foreach (var l in Model.Rows)
+                {
+                    <tr>
+                        <td><span class="block">@l.Ago</span><span class="muted xsmall">@l.When</span></td>
+                        <td><span class="strong block">@l.Actor</span><span class="muted xsmall">@l.RoleLabel</span></td>
+                        <td>@l.Text</td>
+                        <td>@l.Kind</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(l.Status))
+                            {
+                                <span class="badge @ShyftUi.BadgeClass(l.Status)">@l.Status</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

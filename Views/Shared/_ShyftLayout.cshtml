@@ -1,0 +1,197 @@
+@*
+    shyft. dark layout: sidebar + top bar, the same for every role.
+    The controller puts a ShellModel in ViewData["Shell"]; its ActivePage
+    is the menu key to highlight (dashboard, my-requests, reviews...).
+*@
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    var shell = ViewData["Shell"] as ShellModel ?? new ShellModel { UserName = User.Identity?.Name ?? "" };
+    var preview = shell.Preview;
+
+    // Same menus as the prototype: (key, label, icon)
+    var menu = shell.Role switch
+    {
+        "DeptHead" => new[] { ("dashboard", "Dashboard", "grid"), ("reviews", "Review Requests", "list"), ("team", "My Team", "users"), ("my-requests", "My Requests", "file"), ("notifications", "Notifications", "bell") },
+        "HR" => new[] { ("dashboard", "Dashboard", "grid"), ("hr-requests", "Requests", "list"), ("employees", "Employees", "users"), ("leave-types", "Leave Types", "tag"), ("reports", "Reports", "chart"), ("my-requests", "My Requests", "file"), ("notifications", "Notifications", "bell") },
+        "Admin" => new[] { ("dashboard", "Dashboard", "grid"), ("accounts", "User Accounts", "users"), ("departments", "Departments", "building"), ("logs", "Activity Log", "log"), ("notifications", "Notifications", "bell") },
+        _ => new[] { ("dashboard", "Dashboard", "grid"), ("my-requests", "My Requests", "file"), ("balance", "Leave Balance", "wallet"), ("notifications", "Notifications", "bell") }
+    };
+
+    // Pages that exist so far. The rest open a "not built yet" page in the preview.
+    string UrlFor(string key) => key switch
+    {
+        "dashboard" => preview ? "/Preview/Dashboard" : "/Dashboard",
+        "my-requests" => preview ? "/Preview/Index" : "/LeaveRequest",
+        "profile" => preview ? "/Preview/Profile" : "#",
+        "reviews" => preview ? "/Preview/Reviews" : "#",
+        "team" => preview ? "/Preview/Team" : "#",
+        "hr-requests" => preview ? "/Preview/HrRequests" : "#",
+        "employees" => preview ? "/Preview/Employees" : "#",
+        "leave-types" => preview ? "/Preview/LeaveTypes" : "#",
+        "reports" => preview ? "/Preview/Reports" : "#",
+        "notifications" => preview ? "/Preview/Notifications" : "#",
+        "balance" => preview ? "/Preview/Balance" : "#",
+        "accounts" => preview ? "/Preview/Accounts" : "/Admin/UserAccounts",
+        "departments" => preview ? "/Preview/Departments" : "/Departments",
+        "logs" => preview ? "/Preview/Logs" : "/AdminTools/ActivityLogs",
+        _ => preview ? $"/Preview/Soon/{key}" : "#"
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · shyft.</title>
+    <link rel="icon" type="image/png" href="~/images/shyft-mark-dark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/css/shyft.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="app">
+        <nav class="sidebar" aria-label="Main menu">
+            <a class="sidebar-logo" href="@UrlFor("dashboard")" aria-label="shyft. dashboard">
+                <img src="~/images/shyft-logo-pill.png" alt="shyft." />
+            </a>
+            <ul class="nav-list">
+                @foreach (var (key, label, icon) in menu)
+                {
+                    var isActive = key == shell.ActivePage;
+                    var count = key == "notifications" ? shell.UnreadNotifications : shell.MenuCounts.GetValueOrDefault(key);
+                    <li>
+                        <a href="@UrlFor(key)" class="nav-link @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
+                            @ShyftIcons.Get(icon)<span>@label</span>
+                            @if (count > 0)
+                            {
+                                <span class="count" aria-label="@count new">@count</span>
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
+            <div class="sidebar-bottom">
+                <a href="@UrlFor("profile")" class="nav-link @(shell.ActivePage == "profile" ? "active" : "")" aria-current="@(shell.ActivePage == "profile" ? "page" : null)">
+                    @ShyftIcons.Get("user")<span>My Profile</span>
+                </a>
+                <a href="@(preview ? "/Preview/About" : "#")" class="nav-link @(shell.ActivePage == "about" ? "active" : "")" aria-current="@(shell.ActivePage == "about" ? "page" : null)">
+                    @ShyftIcons.Get("alert")<span>About &amp; Contact</span>
+                </a>
+                <form asp-controller="@(preview ? "Preview" : "Account")" asp-action="Logout" method="post">
+                    <button type="submit" class="nav-link nav-button">@ShyftIcons.Get("logout")<span>Sign Out</span></button>
+                </form>
+            </div>
+        </nav>
+
+        <main id="main" class="main" tabindex="-1">
+            <header class="topbar">
+                <div class="topbar-greeting">
+                    <h1>@(shell.Role == "Employee" ? "Hello" : ShyftUi.Greeting()), @shell.FirstName</h1>
+                    <p class="muted">@DateTime.Today.ToString("dddd, MMMM d, yyyy")</p>
+                </div>
+                @if (preview)
+                {
+                    <form class="demo-switch" method="get" action="/Preview/SwitchUser">
+                        <label for="switch-user">Prototype: switch account</label>
+                        <select id="switch-user" name="id" onchange="this.form.submit()">
+                            @foreach (var (id, text) in shell.SwitchUsers)
+                            {
+                                <option value="@id" selected="@(id == shell.CurrentUserId)">@text</option>
+                            }
+                        </select>
+                        <noscript><button type="submit" class="btn btn-sm btn-outline-plain">Switch</button></noscript>
+                    </form>
+                }
+                <div class="topbar-user">
+                    <a class="icon-button" href="@UrlFor("notifications")" aria-label="Notifications, @shell.UnreadNotifications unread">
+                        @ShyftIcons.Get("bell")
+                        @if (shell.UnreadNotifications > 0)
+                        {
+                            <span class="count count-corner">@shell.UnreadNotifications</span>
+                        }
+                    </a>
+                    <a class="user-chip user-chip-link" href="@UrlFor("profile")" aria-label="My profile">
+                        <div class="avatar avatar-yellow" aria-hidden="true">@shell.Initials</div>
+                        <div class="user-chip-text">
+                            <span class="strong">@shell.UserName</span>
+                            <span class="muted small">@shell.RoleLabel@(string.IsNullOrEmpty(shell.DeptName) ? "" : " · " + shell.DeptName)</span>
+                        </div>
+                    </a>
+                </div>
+            </header>
+
+            @if (TempData["Toast"] is string toast)
+            {
+                <div class="toast" role="status" id="toast">@toast</div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+
+    <div id="modal-root"></div>
+    <form id="af-token" hidden>@Html.AntiForgeryToken()</form>
+
+    <script>
+        // Hide the toast after a few seconds, like the prototype.
+        setTimeout(function () { var t = document.getElementById('toast'); if (t) t.remove(); }, 2800);
+
+        // Reason dialog for Recommend / Approve / Return / Reject buttons.
+        // A button opts in with data-dialog='{"title":..,"url":..}'.
+        (function () {
+            var root = document.getElementById('modal-root');
+            var lastFocus = null;
+            function esc(s) { return String(s || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+            function close() { root.innerHTML = ''; if (lastFocus) lastFocus.focus(); }
+
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('[data-dialog]');
+                if (btn) {
+                    var d = JSON.parse(btn.getAttribute('data-dialog'));
+                    var token = document.querySelector('#af-token input').outerHTML;
+                    lastFocus = btn;
+                    root.innerHTML =
+                        '<div class="modal-backdrop" data-backdrop>' +
+                        '<form class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title" method="post" action="' + esc(d.url) + '" novalidate>' + token +
+                        '<div class="modal-head"><div><h2 id="m-title">' + esc(d.title) + '</h2>' + (d.sub ? '<p class="muted small">' + esc(d.sub) + '</p>' : '') + '</div>' +
+                        '<button type="button" class="modal-close" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>' +
+                        '<div class="field"><label for="f-why">' + esc(d.label) + (d.required ? ' (required)' : ' (optional)') + '</label>' +
+                        '<textarea id="f-why" name="why" placeholder="' + esc(d.placeholder) + '"></textarea><span class="field-error" id="why-error"></span></div>' +
+                        '<div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Cancel</button>' +
+                        '<button type="submit" class="btn ' + (d.danger ? 'btn-danger' : 'btn-primary') + '">' + esc(d.confirm) + '</button></div>' +
+                        '</form></div>';
+                    var form = root.querySelector('form');
+                    form.addEventListener('submit', function (ev) {
+                        if (d.required && !form.why.value.trim()) {
+                            ev.preventDefault();
+                            document.getElementById('why-error').textContent = 'Add a short reason.';
+                            form.why.focus();
+                        }
+                    });
+                    document.getElementById('f-why').focus();
+                    return;
+                }
+                // Pop-ups written into the page (e.g. Adjust Credits): data-open="id" shows one.
+                var opener = e.target.closest('[data-open]');
+                if (opener) {
+                    var m = document.getElementById(opener.getAttribute('data-open'));
+                    if (m) { lastFocus = opener; m.hidden = false; var f = m.querySelector('input, select, textarea'); if (f) f.focus(); }
+                    return;
+                }
+                if (e.target.closest('[data-close]') || e.target.hasAttribute('data-backdrop')) {
+                    var page = e.target.closest('.modal-backdrop[id]');
+                    if (page) { page.hidden = true; if (lastFocus) lastFocus.focus(); } else close();
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                if (root.innerHTML) close();
+                document.querySelectorAll('.modal-backdrop[id]:not([hidden])').forEach(function (m) { m.hidden = true; });
+            });
+        })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

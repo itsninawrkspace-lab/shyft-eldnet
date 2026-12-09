@@ -1,0 +1,32 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.NotificationsPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Notifications";
+    var unread = Model.Items.Count(i => i.Unread);
+}
+
+<div class="page-head">
+    <div>
+        <h2>Notifications</h2>
+        <p>@(unread > 0 ? $"{unread} new since your last visit. They’re marked as read now." : "You’re all caught up.")</p>
+    </div>
+</div>
+
+<section class="card panel">
+    <ul class="list">
+        @if (!Model.Items.Any())
+        {
+            <li class="empty">No notifications yet. Updates about your requests and reviews show up here.</li>
+        }
+        @foreach (var n in Model.Items)
+        {
+            <li class="list-row notif-row @(n.Unread ? "unread" : "")">
+                <span class="@(n.Unread ? "dot-unread" : "dot-read")" aria-hidden="true"></span>
+                <div class="list-row-main">
+                    <span class="strong-500">@n.Text</span>
+                    <span class="muted xsmall">@n.Ago@(n.Unread ? " · New" : "")</span>
+                </div>
+            </li>
+        }
+    </ul>
+</section>

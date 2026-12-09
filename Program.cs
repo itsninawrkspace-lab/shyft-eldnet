@@ -6,30 +6,45 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add MVC services
+// ADD MVC SERVICES
 builder.Services.AddControllersWithViews();
 
-// MySQL Database Connection
+// MYSQL DATABASE CONNECTION
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection");
 
-builder.Services.AddDbContext<EmploymentLeaveAndOvertimeManagementDbContext>(options =>
-    options.UseMySql(
-        connectionString,
-        ServerVersion.AutoDetect(connectionString)
-    )
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "The DefaultConnection connection string is missing.");
+}
+
+// FRONT-END PREVIEW: when true (see appsettings.Development.json) the app
+// never connects to MySQL. Pages are shown with sample data at /Preview.
+var frontEndPreview = builder.Configuration.GetValue<bool>("FrontEndPreview");
+
+builder.Services.AddDbContext<EmploymentLeaveAndOvertimeManagementDbContext>(
+    options =>
+        options.UseMySql(
+            connectionString,
+            // AutoDetect opens a connection, so preview mode names a version instead.
+            frontEndPreview
+                ? new MySqlServerVersion(new Version(8, 0, 36))
+                : ServerVersion.AutoDetect(connectionString)
+        )
 );
 
+// ASP.NET CORE IDENTITY AND ROLE CONFIGURATION
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
-    // Password Requirements
+    // PASSWORD REQUIREMENTS
     options.Password.RequiredLength = 8;
     options.Password.RequireDigit = true;
     options.Password.RequireUppercase = true;
     options.Password.RequireLowercase = true;
     options.Password.RequireNonAlphanumeric = false;
 
-    // Account Lockout
+    // ACCOUNT LOCKOUT
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.DefaultLockoutTimeSpan =
         TimeSpan.FromMinutes(15);
@@ -39,7 +54,125 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 var app = builder.Build();
 
-// Configure HTTP Request Pipeline
+// INITIALIZE SYSTEM ROLES AND FIRST ADMINISTRATOR (skipped in preview mode)
+if (!frontEndPreview)
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+
+    var dbContext = services.GetRequiredService<
+        EmploymentLeaveAndOvertimeManagementDbContext>();
+
+    Console.WriteLine(
+        $"CONNECTED DATABASE: {dbContext.Database.GetDbConnection().Database}");
+
+    var roleManager =
+        services.GetRequiredService<RoleManager<IdentityRole>>();
+
+    var userManager =
+        services.GetRequiredService<UserManager<ApplicationUser>>();
+
+    // CREATE THE FOUR SYSTEM ROLES IF THEY DO NOT EXIST
+    string[] roles =
+    {
+        "Admin",
+        "HR",
+        "DepartmentHead",
+        "Employee"
+    };
+
+    foreach (var role in roles)
+    {
+        if (!await roleManager.RoleExistsAsync(role))
+        {
+            var roleResult = await roleManager.CreateAsync(
+                new IdentityRole(role));
+
+            if (!roleResult.Succeeded)
+            {
+                throw new Exception(
+                    $"Failed to create role {role}: " +
+                    string.Join(
+                        ", ",
+                        roleResult.Errors.Select(e => e.Description)));
+            }
+        }
+    }
+
+    // ADD THE DEFAULT LEAVE TYPES IF THE TABLE IS EMPTY
+    if (!await dbContext.LeaveTypes.AnyAsync())
+    {
+        dbContext.LeaveTypes.AddRange(
+            new LeaveType { LeaveName = "Vacation Leave", Description = "Planned time off.", DefaultDays = 15 },
+            new LeaveType { LeaveName = "Sick Leave", Description = "Illness or medical appointments.", DefaultDays = 15 },
+            new LeaveType { LeaveName = "Emergency Leave", Description = "Urgent personal or family matters.", DefaultDays = 3 });
+        await dbContext.SaveChangesAsync();
+    }
+
+    // FIND THE INITIAL ADMINISTRATOR
+    var adminEmail = "ma.ninachristinebentor06@gmail.com";
+
+    var adminUser =
+        await userManager.FindByEmailAsync(adminEmail);
+
+    if (adminUser != null)
+    {
+        // ASSIGN INITIAL ADMIN ID IF EMPTY
+        if (string.IsNullOrWhiteSpace(adminUser.EmployeeNumber))
+        {
+            var idAlreadyUsed = await userManager.Users.AnyAsync(
+                u => u.EmployeeNumber == "ADM-0001"
+                     && u.Id != adminUser.Id);
+
+            if (idAlreadyUsed)
+            {
+                throw new Exception(
+                    "ADM-0001 is already assigned to another account.");
+            }
+
+            adminUser.EmployeeNumber = "ADM-0001";
+        }
+
+        adminUser.IsActive = true;
+        adminUser.AccountStatus = "Approved";
+
+        var updateResult =
+            await userManager.UpdateAsync(adminUser);
+
+        if (!updateResult.Succeeded)
+        {
+            throw new Exception(
+                "Failed to update administrator: " +
+                string.Join(
+                    ", ",
+                    updateResult.Errors.Select(e => e.Description)));
+        }
+
+        // ASSIGN ADMIN ROLE IF NOT ALREADY ASSIGNED
+        if (!await userManager.IsInRoleAsync(adminUser, "Admin"))
+        {
+            var roleResult =
+                await userManager.AddToRoleAsync(adminUser, "Admin");
+
+            if (!roleResult.Succeeded)
+            {
+                throw new Exception(
+                    "Failed to assign Admin role: " +
+                    string.Join(
+                        ", ",
+                        roleResult.Errors.Select(e => e.Description)));
+            }
+        }
+    }
+    else
+    {
+        app.Logger.LogWarning(
+            "Initial administrator account was not found: {Email}",
+            adminEmail);
+    }
+}
+
+// CONFIGURE HTTP REQUEST PIPELINE
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -47,6 +180,34 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// PREVIEW MODE: links to the real pages (which need a login and the
+// database) are sent to the same pages in the preview instead.
+if (frontEndPreview)
+{
+    app.Use(async (context, next) =>
+    {
+        var path = (context.Request.Path.Value ?? "").TrimEnd('/').ToLowerInvariant();
+        string? target = path switch
+        {
+            "/dashboard" or "/dashboard/index" => "/Preview/Dashboard",
+            "/leaverequest" or "/leaverequest/index" => "/Preview/Index",
+            "/leaverequest/create" => "/Preview/Create",
+            "/account/login" => "/Preview/Login",
+            "/account/register" => "/Preview/Register",
+            _ => null
+        };
+
+        if (target != null && HttpMethods.IsGet(context.Request.Method))
+        {
+            context.Response.Redirect(target);
+            return;
+        }
+
+        await next();
+    });
+}
+
 app.UseRouting();
 
 app.UseAuthentication();
@@ -56,8 +217,9 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Account}/{action=Login}/{id?}")
+    pattern: frontEndPreview
+        ? "{controller=Preview}/{action=Dashboard}/{id?}"
+        : "{controller=Account}/{action=Login}/{id?}")
     .WithStaticAssets();
 
 app.Run();
-

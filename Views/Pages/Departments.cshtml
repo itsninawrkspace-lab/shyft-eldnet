@@ -1,0 +1,191 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.DepartmentsPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Departments";
+}
+
+<div class="page-head">
+    <div>
+        <h2>Departments</h2>
+        <p>The head you assign reviews their department’s requests first. A department without a head sends its requests straight to HR.</p>
+    </div>
+</div>
+
+@if (TempData["Error"] is string err)
+{
+    <div class="notice notice-error" role="alert">@err</div>
+}
+
+<section class="card panel">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Department</th>
+                    <th scope="col">Department Head</th>
+                    <th scope="col">Employees</th>
+                    <th scope="col">Waiting for head</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model.Departments)
+                {
+                    <tr>
+                        <td class="strong">@d.Name</td>
+                        <td>
+                            @if (d.HeadName != null)
+                            {
+                                @d.HeadName
+                            }
+                            else
+                            {
+                                <span class="badge badge-pending">Needs head</span>
+                            }
+                        </td>
+                        <td>@d.Members</td>
+                        <td>@d.WaitingForHead</td>
+                        <td>
+                            <div class="actions">
+                                <button type="button" class="btn btn-outline-plain btn-sm" data-open="head-@d.Id">@(d.HeadId == null ? "Assign Head" : "Change Head")</button>
+                                @if (d.HeadId != null)
+                                {
+                                    <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="remove-@d.Id">Remove Head</button>
+                                }
+                                <button type="button" class="btn btn-outline-plain btn-sm" data-open="rename-@d.Id">Rename</button>
+                                <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="del-dept-@d.Id">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card panel">
+    <h3 class="subhead" style="margin:0">Add a department</h3>
+    <form class="form-inline" method="post" action="/Preview/AddDepartment" novalidate>
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="dept-name">Department name</label>
+            <input id="dept-name" name="name" class="input-sm" placeholder="e.g. Marketing" value="@Model.NewName" maxlength="100" />
+        </div>
+        <button type="submit" class="btn btn-primary">Add Department</button>
+    </form>
+    <span class="field-error" role="alert">@Model.Error</span>
+</section>
+
+@foreach (var d in Model.Departments)
+{
+    @* ---------- Rename ---------- *@
+    <div class="modal-backdrop" id="rename-@d.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rn-@d.Id" method="post" action="/Preview/RenameDepartment/@d.Id" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="rn-@d.Id">Rename @d.Name</h2>
+                    <p class="muted small">Its employees, head and requests stay as they are.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            <div class="field">
+                <label for="rn-name-@d.Id">Department name</label>
+                <input id="rn-name-@d.Id" name="name" value="@d.Name" maxlength="100" required />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Name</button>
+            </div>
+        </form>
+    </div>
+
+    @* ---------- Delete (only an empty department) ---------- *@
+    <div class="modal-backdrop" id="del-dept-@d.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dd-@d.Id" method="post" action="/Preview/DeleteDepartment/@d.Id">
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="dd-@d.Id">Delete @d.Name?</h2>
+                    @if (d.CanDelete)
+                    {
+                        <p class="muted small">Nobody is in this department. This can’t be undone.</p>
+                    }
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            @if (d.CanDelete)
+            {
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline-plain" data-close>Keep It</button>
+                    <button type="submit" class="btn btn-danger">Delete Department</button>
+                </div>
+            }
+            else
+            {
+                <p class="notice notice-error">
+                    @d.Name still has @d.AllMembers account(s), counting inactive ones. Move them to another department with <a href="/Preview/Accounts">Change Role</a> on User Accounts first, so nobody is left without a department.
+                </p>
+                <div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Close</button></div>
+            }
+        </form>
+    </div>
+
+    <div class="modal-backdrop" id="head-@d.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="hd-@d.Id" method="post" action="/Preview/AssignHead/@d.Id" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="hd-@d.Id">@(d.HeadId == null ? "Assign Head" : "Change Head") · @d.Name</h2>
+                    <p class="muted small">
+                        Choose an employee from @d.Name. Their role becomes Department Head@(d.HeadName != null ? $", and {d.HeadName} goes back to Employee" : "").
+                    </p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            @if (!d.Candidates.Any())
+            {
+                <p class="notice notice-error">@d.Name has no active employees who can be head. Add or move an Employee into it on the User Accounts page first.</p>
+                <div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Close</button></div>
+            }
+            else
+            {
+                <div class="field">
+                    <label for="hd-user-@d.Id">New department head</label>
+                    <select id="hd-user-@d.Id" name="userId" required>
+                        @foreach (var c in d.Candidates)
+                        {
+                            <option value="@c.Value">@c.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Assign Head</button>
+                </div>
+            }
+        </form>
+    </div>
+
+    @if (d.HeadId != null)
+    {
+        <div class="modal-backdrop" id="remove-@d.Id" data-backdrop hidden>
+            <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rm-@d.Id" method="post" action="/Preview/RemoveHead/@d.Id">
+                @Html.AntiForgeryToken()
+                <div class="modal-head">
+                    <div>
+                        <h2 id="rm-@d.Id">Remove @d.HeadName as head?</h2>
+                        <p class="muted small">
+                            They go back to Employee. Until a new head is assigned, @d.Name’s requests go straight to HR@(d.WaitingForHead > 0 ? $", including the {d.WaitingForHead} waiting now" : "").
+                        </p>
+                    </div>
+                    <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                    <button type="submit" class="btn btn-danger">Remove Head</button>
+                </div>
+            </form>
+        </div>
+    }
+}

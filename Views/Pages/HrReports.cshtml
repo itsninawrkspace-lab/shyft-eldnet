@@ -1,0 +1,124 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.HrReportsModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Reports";
+}
+
+<div class="page-head">
+    <div>
+        <h2>Leave Report · @Model.Year</h2>
+        <p>Leave credits, usage and request decisions across all departments. Generated @Model.GeneratedAt.ToString("MMMM d, yyyy · h:mm tt").</p>
+    </div>
+    <button type="button" class="btn btn-primary no-print" onclick="window.print()">@ShyftIcons.Get("printer")Print Report</button>
+</div>
+
+<section class="section" aria-labelledby="sum">
+    <h2 id="sum" class="visually-hidden">Summary</h2>
+    <div class="stats-grid">
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("users")</span>Employees</div>
+            <span class="stat-value">@Model.Employees</span>
+            <span class="muted small">Active, all departments</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("file")</span>Requests Filed</div>
+            <span class="stat-value">@Model.TotalRequests</span>
+            <span class="muted small">@Model.Open still open</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("check")</span>Approval Rate</div>
+            <span class="stat-value">@Model.ApprovalRate%</span>
+            <span class="muted small">@Model.Approved approved · @Model.Rejected rejected</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("clock")</span>Approved Time</div>
+            <span class="stat-value">@Model.OvertimeHours.ToString("0.#") hrs</span>
+            <span class="muted small">overtime · @Model.UndertimeHours.ToString("0.#") hrs undertime</span>
+        </div>
+    </div>
+</section>
+
+<section class="card panel" aria-labelledby="bt">
+    <div class="panel-head"><h2 id="bt">Leave Credits by Type</h2></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Leave type</th>
+                    <th scope="col">Yearly credits</th>
+                    <th scope="col">Days used</th>
+                    <th scope="col">Days pending</th>
+                    <th scope="col">Remaining</th>
+                    <th scope="col">Used</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.ByType)
+                {
+                    <tr>
+                        <td class="strong">@t.Name</td>
+                        <td>@t.Credits.ToString("0.#")</td>
+                        <td>@t.Used.ToString("0.#")</td>
+                        <td>@t.Pending.ToString("0.#")</td>
+                        <td>@((t.Credits - t.Used).ToString("0.#"))</td>
+                        <td>
+                            <div class="bar-cell">
+                                <div class="progress" role="progressbar" aria-label="@t.Name used" aria-valuenow="@t.PercentUsed" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="progress-bar" style="width:@t.PercentUsed%"></div>
+                                </div>
+                                <span class="small">@t.PercentUsed%</span>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="bd">
+        <div class="panel-head"><h2 id="bd">By Department</h2></div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Department</th>
+                        <th scope="col">Head</th>
+                        <th scope="col">Employees</th>
+                        <th scope="col">Leave days used</th>
+                        <th scope="col">Approved</th>
+                        <th scope="col">Pending</th>
+                        <th scope="col">Out today</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.ByDept)
+                    {
+                        <tr>
+                            <td class="strong">@d.Name</td>
+                            <td>@d.Head</td>
+                            <td>@d.Employees</td>
+                            <td>@d.DaysUsed.ToString("0.#")</td>
+                            <td>@d.Approved</td>
+                            <td>@d.Pending</td>
+                            <td>@d.OnLeaveToday</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="card panel panel-narrow" aria-labelledby="bs">
+        <div class="panel-head"><h2 id="bs">Requests by Status</h2></div>
+        <div class="dept-list">
+            @foreach (var s in Model.ByStatus)
+            {
+                <div class="dept-line">
+                    <span class="badge @ShyftUi.BadgeClass(ShyftUi.ShortStatus(s.Text))">@s.Text</span>
+                    <span class="strong">@s.Value</span>
+                </div>
+            }
+        </div>
+    </section>
+</div>

@@ -1,0 +1,328 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.AccountsPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "User Accounts";
+    var back = Context.Request.Path + Context.Request.QueryString;
+    var roles = new[] { ("Employee", "Employee"), ("HR", "HR Personnel"), ("Admin", "System Administrator") };
+}
+
+<div class="page-head">
+    <div>
+        <h2>User Accounts</h2>
+        <p>Create accounts, approve sign-ups, edit details, assign roles and activate or deactivate access. Accounts are deactivated, not deleted, so their request history stays. Department Heads are assigned on the Departments page.</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-open="create-account">@ShyftIcons.Get("plus")Create Account</button>
+</div>
+
+@if (TempData["Error"] is string err)
+{
+    <div class="notice notice-error" role="alert">@err</div>
+}
+
+<section class="card panel">
+    <div class="panel-toolbar">
+        <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="Model.Tabs" />
+        @if (Model.Tab != "Registrations")
+        {
+            <form class="search" method="get" action="/Preview/Accounts" role="search">
+                <input type="hidden" name="tab" value="@Model.Tab" />
+                @ShyftIcons.Get("search")
+                <input name="q" value="@Model.Query" placeholder="Search name, Employee ID or email" aria-label="Search accounts" />
+            </form>
+        }
+    </div>
+
+    @if (Model.Tab == "Registrations")
+    {
+        <ul class="list">
+            @if (!Model.Registrations.Any())
+            {
+                <li class="empty">No account requests are waiting.</li>
+            }
+            @foreach (var r in Model.Registrations)
+            {
+                <li class="list-row list-row-center list-row-wrap">
+                    <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(r.Name.Split(' ').Take(2).Select(p => p[0]))</div>
+                    <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email · requested @r.Ago.ToLower()</span></div>
+                    <div class="actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-open="approve-@r.Id">Approve</button>
+                        <form method="post" action="/Preview/DeclineRegistration/@r.Id?back=@Uri.EscapeDataString(back)">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-plain btn-sm btn-danger-text">Decline</button>
+                        </form>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Account</th>
+                        <th scope="col">Employee ID</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Accounts.Any())
+                    {
+                        <tr><td colspan="6" class="muted">No accounts match@(string.IsNullOrEmpty(Model.Query) ? "." : $" “{Model.Query}”.")</td></tr>
+                    }
+                    @foreach (var a in Model.Accounts)
+                    {
+                        <tr>
+                            <td>
+                                <div class="person-cell">
+                                    <div class="avatar avatar-soft" aria-hidden="true">@a.Initials</div>
+                                    <div><span class="strong block">@a.Name@(a.IsMe ? " (you)" : "")</span><span class="muted xsmall">@a.Email</span></div>
+                                </div>
+                            </td>
+                            <td>@a.EmployeeId</td>
+                            <td>@a.RoleLabel<span class="muted xsmall block">@a.Position</span></td>
+                            <td>@a.Department</td>
+                            <td><span class="badge @(a.Active ? "badge-approved" : "badge-neutral")">@(a.Active ? "Active" : "Inactive")</span></td>
+                            <td>
+                                @if (a.IsMe)
+                                {
+                                    <div class="actions">
+                                        <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
+                                        <span class="muted xsmall">Your account</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="actions">
+                                        <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
+                                        <button type="button" class="btn btn-outline-plain btn-sm" data-open="role-@a.Id">Change Role</button>
+                                        <form method="post" action="/Preview/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-outline-plain btn-sm @(a.Active ? "btn-danger-text" : "")">@(a.Active ? "Deactivate" : "Activate")</button>
+                                        </form>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@* ---------- Create Account ---------- *@
+<div class="modal-backdrop" id="create-account" data-backdrop hidden="@(!Model.ShowCreateForm)">
+    <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="ca-title" method="post" action="/Preview/CreateAccount" novalidate>
+        @Html.AntiForgeryToken()
+        <div class="modal-head">
+            <div>
+                <h2 id="ca-title">Create Account</h2>
+                <p class="muted small">An Employee ID is given automatically. In the preview, new accounts log in with the sample password.</p>
+            </div>
+            <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+        </div>
+        <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Form.FirstName"></label>
+                <input asp-for="Form.FirstName" autocomplete="off" />
+                <span asp-validation-for="Form.FirstName" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.LastName"></label>
+                <input asp-for="Form.LastName" autocomplete="off" />
+                <span asp-validation-for="Form.LastName" class="field-error"></span>
+            </div>
+        </div>
+        <div class="field">
+            <label asp-for="Form.Email"></label>
+            <input asp-for="Form.Email" type="email" placeholder="name@company.com" autocomplete="off" />
+            <span asp-validation-for="Form.Email" class="field-error"></span>
+        </div>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Form.Role"></label>
+                <select asp-for="Form.Role" data-role-select>
+                    @foreach (var (value, label) in roles)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+                <span asp-validation-for="Form.Role" class="field-error"></span>
+            </div>
+            <div class="field" data-dept-field>
+                <label asp-for="Form.DeptId"></label>
+                <select asp-for="Form.DeptId">
+                    <option value="">Choose a department</option>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.Value">@d.Text</option>
+                    }
+                </select>
+                <span asp-validation-for="Form.DeptId" class="field-error"></span>
+            </div>
+        </div>
+        <div class="field">
+            <label asp-for="Form.Position"></label>
+            <input asp-for="Form.Position" placeholder="e.g. QA Tester" autocomplete="off" />
+            <span asp-validation-for="Form.Position" class="field-error"></span>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+            <button type="submit" class="btn btn-primary">Create Account</button>
+        </div>
+    </form>
+</div>
+
+@* ---------- Approve a sign-up (one per request) ---------- *@
+@foreach (var r in Model.Registrations)
+{
+    <div class="modal-backdrop" id="approve-@r.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="ap-@r.Id" method="post" action="/Preview/ApproveRegistration/@r.Id?back=@Uri.EscapeDataString(back)" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="ap-@r.Id">Approve @r.Name</h2>
+                    <p class="muted small">@r.Email · They get an Employee ID and can log in right away.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            <div class="field">
+                <label for="ap-role-@r.Id">Role</label>
+                <select id="ap-role-@r.Id" name="role" data-role-select>
+                    @foreach (var (value, label) in roles)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+            </div>
+            <div class="field" data-dept-field>
+                <label for="ap-dept-@r.Id">Department</label>
+                <select id="ap-dept-@r.Id" name="deptId" required>
+                    <option value="">Choose a department</option>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <option value="@d.Value">@d.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="ap-pos-@r.Id">Position</label>
+                <input id="ap-pos-@r.Id" name="position" placeholder="e.g. Accountant" required />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Approve Account</button>
+            </div>
+        </form>
+    </div>
+}
+
+@* ---------- Edit details (one per account) ---------- *@
+@foreach (var a in Model.Accounts)
+{
+    <div class="modal-backdrop" id="edit-@a.Id" data-backdrop hidden>
+        <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="ed-@a.Id" method="post" action="/Preview/EditAccount/@a.Id?back=@Uri.EscapeDataString(back)" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="ed-@a.Id">Edit Details · @a.Name</h2>
+                    <p class="muted small">@a.EmployeeId · @a.RoleLabel. The Employee ID can’t change. Role and department are changed with Change Role.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            <div class="field">
+                <label for="ed-name-@a.Id">Full name</label>
+                <input id="ed-name-@a.Id" name="name" value="@a.Name" maxlength="100" required />
+            </div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label for="ed-email-@a.Id">Email</label>
+                    <input id="ed-email-@a.Id" name="email" type="email" value="@a.Email" required />
+                </div>
+                <div class="field">
+                    <label for="ed-phone-@a.Id">Phone (optional)</label>
+                    <input id="ed-phone-@a.Id" name="phone" type="tel" value="@a.Phone" />
+                </div>
+            </div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label for="ed-pos-@a.Id">Position</label>
+                    <input id="ed-pos-@a.Id" name="position" value="@a.Position" required />
+                </div>
+                <div class="field">
+                    <label for="ed-hired-@a.Id">Hire date</label>
+                    <input id="ed-hired-@a.Id" name="hired" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@a.Hired?.ToString("yyyy-MM-dd")" />
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Details</button>
+            </div>
+        </form>
+    </div>
+}
+
+@* ---------- Change role (one per account) ---------- *@
+@foreach (var a in Model.Accounts.Where(a => !a.IsMe))
+{
+    <div class="modal-backdrop" id="role-@a.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rl-@a.Id" method="post" action="/Preview/AccountRole/@a.Id?back=@Uri.EscapeDataString(back)" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="rl-@a.Id">Change Role · @a.Name</h2>
+                    <p class="muted small">@a.EmployeeId · now @a.RoleLabel. Their Employee ID stays the same.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            @if (a.IsHead)
+            {
+                <p class="notice notice-error">@a.Name is a department head. Remove them as head on the <a href="/Preview/Departments">Departments</a> page first.</p>
+                <div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Close</button></div>
+            }
+            else
+            {
+                <div class="field">
+                    <label for="rl-role-@a.Id">New role</label>
+                    <select id="rl-role-@a.Id" name="role" data-role-select>
+                        @foreach (var (value, label) in roles)
+                        {
+                            <option value="@value" selected="@(value == a.Role)">@label</option>
+                        }
+                    </select>
+                </div>
+                <div class="field" data-dept-field>
+                    <label for="rl-dept-@a.Id">Department</label>
+                    <select id="rl-dept-@a.Id" name="deptId">
+                        <option value="">Choose a department</option>
+                        @foreach (var d in Model.Departments)
+                        {
+                            <option value="@d.Value" selected="@(d.Value == a.DeptId)">@d.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Role</button>
+                </div>
+            }
+        </form>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // A System Administrator has no department, so hide that field for them.
+        document.querySelectorAll('[data-role-select]').forEach(function (sel) {
+            var field = sel.closest('form').querySelector('[data-dept-field]');
+            function sync() { if (field) field.hidden = sel.value === 'Admin'; }
+            sel.addEventListener('change', sync); sync();
+        });
+    </script>
+}

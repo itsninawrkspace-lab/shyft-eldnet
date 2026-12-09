@@ -1,0 +1,18 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.HrRequestsPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Requests";
+    var tableData = new ViewDataDictionary(ViewData) { ["Empty"] = $"No {Model.Tab.ToLower()} requests." };
+}
+
+<div class="page-head">
+    <div>
+        <h2>Requests</h2>
+        <p>HR makes the final decision. Leave credits are deducted only on approval.</p>
+    </div>
+</div>
+
+<section class="card panel">
+    <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="Model.Tabs" />
+    <partial name="~/Views/Shared/Shyft/_HrTable.cshtml" model="Model.Rows" view-data="tableData" />
+</section>

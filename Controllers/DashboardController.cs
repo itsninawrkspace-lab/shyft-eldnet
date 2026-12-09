@@ -70,11 +70,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             var pendingCount =
                 await _dbContext.LeaveRequests.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status == "Pending")
+                    request.EmployeeId == employeeId && request.Status.StartsWith("Pending"))
                 + await _dbContext.OvertimeRequests.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status == "Pending")
+                    request.EmployeeId == employeeId && request.Status.StartsWith("Pending"))
                 + await _dbContext.UnderTimeRequest.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status == "Pending");
+                    request.EmployeeId == employeeId && request.Status.StartsWith("Pending"));
 
             var approvedCount =
                 await _dbContext.LeaveRequests.CountAsync(request =>

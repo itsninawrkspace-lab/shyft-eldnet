@@ -1,0 +1,202 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.AboutPageModel
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@{
+    // Signed in: the normal sidebar layout. Signed out (opened from the login page): the public one.
+    Layout = Model.SignedIn ? "_ShyftLayout" : "_ShyftPublicLayout";
+    ViewData["Title"] = "About & Contact";
+    var a = Model.About;
+    var dev = Env.IsDevelopment();   // hints for empty project details show only while developing
+
+    var features = new[]
+    {
+        ("users", "Employee Management", "Profiles, departments, positions and hire dates, kept by the System Administrator."),
+        ("calendar", "Leave Management", "File leave by type and date range, and see your remaining balance at any time."),
+        ("clock", "Overtime", "Request overtime with the date, start and end time, and the reason for the extra work."),
+        ("clock", "Undertime", "Request to leave early with the date, the time you leave, and your reason."),
+        ("check", "Request Approval", "The Department Head recommends; HR makes the final decision to approve or reject."),
+        ("list", "Request Tracking", "Follow each request from Pending to Approved or Rejected, with its full history."),
+    };
+    var steps = new[]
+    {
+        ("Employee", "Files a leave, overtime or undertime request."),
+        ("Department Head", "Recommends approval or rejection, or returns it for changes."),
+        ("HR Personnel", "Makes the final decision. Leave credits are deducted only on approval."),
+        ("Employee", "Gets notified and can see every step in the request’s history."),
+    };
+    var roles = new[]
+    {
+        ("Employee", "Files and tracks their own requests, revises returned ones, and checks their leave balance."),
+        ("Department Head", "Reviews their department’s requests and recommends a decision to HR."),
+        ("HR Personnel", "Makes final decisions, manages leave types and credits, and produces reports."),
+        ("System Administrator", "Manages accounts, roles, departments and heads. Takes no part in approvals."),
+    };
+    var built = new[]
+    {
+        ("ASP.NET Core MVC", ".NET 9, Model-View-Controller"),
+        ("MySQL", "with Entity Framework Core (Pomelo)"),
+        ("ASP.NET Core Identity", "log in, roles and permissions"),
+        ("Shyft design", "custom CSS, dark theme"),
+    };
+    string? Or(string v) => string.IsNullOrWhiteSpace(v) ? null : v;
+    var courseLine = string.Join(" · ", new[] { Or(a.Course), Or(a.Section), Or(a.SchoolYear) }.Where(x => x != null));
+}
+
+<div class="page-head"><div><h2>About &amp; Contact</h2><p>What Shyft is, who made it, and how to reach us.</p></div></div>
+
+<section class="card about-hero" aria-labelledby="about-title">
+    <div class="about-hero-text">
+        <span class="login-eyebrow">Employee Leave &amp; Overtime System</span>
+        <h2 id="about-title">Less paperwork, more time.</h2>
+        <p>
+            Shyft replaces paper leave forms. Employees file leave, overtime and undertime requests online,
+            Department Heads recommend, and HR makes the final decision, with every step recorded and every
+            balance kept up to date.
+        </p>
+        <div class="actions">
+            <a href="#contact" class="btn btn-primary">Contact us</a>
+            <span class="muted small">Version @a.Version</span>
+        </div>
+    </div>
+    <img src="~/images/shyft-mark-dark.png" alt="" class="about-mark" />
+</section>
+
+<section class="section" aria-labelledby="feat-h">
+    <div class="panel-head"><h2 id="feat-h">What Shyft does</h2></div>
+    <div class="feature-grid">
+        @foreach (var (icon, title, text) in features)
+        {
+            <div class="card feature">
+                <span class="icon-tile icon-tile-lg">@ShyftIcons.Get(icon)</span>
+                <h3>@title</h3>
+                <p class="muted">@text</p>
+            </div>
+        }
+    </div>
+</section>
+
+<div class="details-grid">
+    <section class="card panel" aria-labelledby="flow-h">
+        <div class="panel-head"><h2 id="flow-h">How a request moves</h2></div>
+        <ol class="flow">
+            @for (var i = 0; i < steps.Length; i++)
+            {
+                <li>
+                    <span class="flow-num" aria-hidden="true">@(i + 1)</span>
+                    <div><span class="strong block">@steps[i].Item1</span><span class="muted small">@steps[i].Item2</span></div>
+                </li>
+            }
+        </ol>
+        <p class="muted small">If a department has no head, its requests go straight to HR. No one can approve their own request.</p>
+    </section>
+
+    <section class="card panel" aria-labelledby="roles-h">
+        <div class="panel-head"><h2 id="roles-h">Who uses it</h2></div>
+        <dl class="detail-list">
+            @foreach (var (role, text) in roles)
+            {
+                <div><dt>@role</dt><dd>@text</dd></div>
+            }
+        </dl>
+    </section>
+</div>
+
+<div class="details-grid">
+    <section class="card panel" aria-labelledby="proj-h">
+        <div class="panel-head"><h2 id="proj-h">About the project</h2></div>
+        @if (a.HasAuthors)
+        {
+            <ul class="author-list">
+                @foreach (var au in a.Authors.Where(x => !string.IsNullOrWhiteSpace(x.Name)))
+                {
+                    <li>
+                        <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(au.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0]))</div>
+                        <div><span class="strong block">@au.Name</span>@if (!string.IsNullOrWhiteSpace(au.Contribution)) {<span class="muted small">@au.Contribution</span>}</div>
+                    </li>
+                }
+            </ul>
+        }
+        else if (dev)
+        {
+            <p class="notice notice-warn">Add the authors’ names in <code>appsettings.json</code> → <code>About</code> → <code>Authors</code>. This note shows only while developing.</p>
+        }
+        <dl class="detail-list">
+            @if (courseLine.Length > 0) { <div><dt>Course</dt><dd>@courseLine</dd></div> }
+            @if (Or(a.Instructor) != null) { <div><dt>Instructor</dt><dd>@a.Instructor</dd></div> }
+            @if (Or(a.School) != null) { <div><dt>School</dt><dd>@a.School</dd></div> }
+            <div>
+                <dt>Built with</dt>
+                <dd>
+                    <ul class="built-list">
+                        @foreach (var (name, note) in built)
+                        {
+                            <li><span class="strong">@name</span> <span class="muted small">· @note</span></li>
+                        }
+                    </ul>
+                </dd>
+            </div>
+        </dl>
+        @if (dev && Or(a.Course) == null)
+        {
+            <p class="muted small">Course, section, instructor and school also come from <code>appsettings.json</code> → <code>About</code>.</p>
+        }
+    </section>
+
+    <section class="card panel" id="contact" aria-labelledby="contact-h">
+        <div class="panel-head"><h2 id="contact-h">Contact us</h2></div>
+
+        @if (TempData["ContactSent"] is string sent)
+        {
+            <div class="notice" role="status">@sent</div>
+        }
+
+        @if (Or(a.ContactEmail) != null || Or(a.ContactPhone) != null)
+        {
+            <dl class="detail-list">
+                @if (Or(a.ContactEmail) != null) { <div><dt>Email</dt><dd><a class="link" href="mailto:@a.ContactEmail">@a.ContactEmail</a></dd></div> }
+                @if (Or(a.ContactPhone) != null) { <div><dt>Phone</dt><dd>@a.ContactPhone</dd></div> }
+            </dl>
+        }
+
+        <p class="muted small">
+            Can’t log in or need an account changed? That goes to the System Administrator.
+            Questions about leave credits or a request go to HR.
+        </p>
+
+        <form method="post" action="/Preview/About#contact" class="contact-form" novalidate>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Form.Name"></label>
+                    <input asp-for="Form.Name" autocomplete="name" />
+                    <span asp-validation-for="Form.Name" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Form.Email"></label>
+                    <input asp-for="Form.Email" type="email" autocomplete="email" placeholder="name@company.com" />
+                    <span asp-validation-for="Form.Email" class="field-error"></span>
+                </div>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Topic"></label>
+                <select asp-for="Form.Topic">
+                    <option value="">Choose a topic</option>
+                    @foreach (var (value, label, sentTo) in ContactForm.Topics)
+                    {
+                        <option value="@value">@label (goes to @sentTo)</option>
+                    }
+                </select>
+                <span asp-validation-for="Form.Topic" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Message"></label>
+                <textarea asp-for="Form.Message" maxlength="1000" rows="4" placeholder="Tell us what you need"></textarea>
+                <span asp-validation-for="Form.Message" class="field-error"></span>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Send Message</button>
+            </div>
+        </form>
+    </section>
+</div>

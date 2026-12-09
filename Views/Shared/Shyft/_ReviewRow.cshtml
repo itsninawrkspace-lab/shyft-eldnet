@@ -1,0 +1,32 @@
+@* A request waiting for the Department Head, with Recommend / Return / Reject. *@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.RequestRowModel
+@{
+    var baseUrl = ViewData["DecideUrl"] as string ?? "/Preview/Decide";
+    var back = Uri.EscapeDataString(Context.Request.Path + Context.Request.QueryString);
+    string Dialog(string mode, string title, string sub, string label, string placeholder, string confirm, bool danger) =>
+        System.Text.Json.JsonSerializer.Serialize(new { url = $"{baseUrl}/{Model.Id}?mode={mode}&back={back}", title, sub, label, placeholder, confirm, danger, required = true });
+}
+<li class="list-row list-row-center list-row-wrap">
+    <div class="avatar avatar-soft" aria-hidden="true">@Model.OwnerInitials</div>
+    <div class="list-row-main">
+        @if (baseUrl.StartsWith("/Preview"))
+        {
+            <a class="row-link" href="/Preview/Details/@Model.Id">@Model.OwnerName · @Model.Title</a>
+        }
+        else
+        {
+            <span class="row-link">@Model.OwnerName · @Model.Title</span>
+        }
+        <span class="muted small">@Model.When · @Model.Length · “@Model.Reason”</span>
+    </div>
+    <div class="actions">
+        <form method="post" action="@baseUrl/@Model.Id?mode=head-approve&back=@back">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary btn-sm">Recommend</button>
+        </form>
+        <button type="button" class="btn btn-outline-plain btn-sm"
+                data-dialog="@Dialog("head-return", "Return for Revision", "The employee can edit and resubmit.", "What needs to change?", "e.g. Please add the project name", "Return Request", false)">Return</button>
+        <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text"
+                data-dialog="@Dialog("head-reject", "Recommend Rejection", "HR still makes the final decision.", "Reason for rejection", "e.g. Two teammates are already out those days", "Recommend Rejection", true)">Reject</button>
+    </div>
+</li>

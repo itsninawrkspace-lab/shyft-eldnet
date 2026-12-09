@@ -1,0 +1,127 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.LeaveTypesPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Leave Types";
+}
+
+<div class="page-head">
+    <div>
+        <h2>Leave Types</h2>
+        <p>New types are added to every employee’s balance with the default yearly credits.</p>
+    </div>
+</div>
+
+@if (TempData["Error"] is string err)
+{
+    <div class="notice notice-error" role="alert">@err</div>
+}
+
+<section class="card panel">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Leave type</th>
+                    <th scope="col">Default yearly credits</th>
+                    <th scope="col">Days used (all employees)</th>
+                    <th scope="col">Requests filed</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.Types)
+                {
+                    <tr>
+                        <td class="strong">@t.Name</td>
+                        <td>@t.DefaultDays.ToString("0.#") days</td>
+                        <td>@t.UsedByAll.ToString("0.#")</td>
+                        <td>@t.RequestCount</td>
+                        <td>
+                            <div class="actions">
+                                <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-lt-@t.Id">Edit</button>
+                                <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="del-lt-@t.Id">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card panel">
+    <h3 class="subhead" style="margin:0">Add a leave type</h3>
+    <form class="form-inline" method="post" action="/Preview/LeaveTypes" novalidate>
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="lt-name">Name</label>
+            <input id="lt-name" name="name" class="input-sm" placeholder="e.g. Maternity Leave" value="@Model.NewName" maxlength="100" />
+        </div>
+        <div class="field">
+            <label for="lt-days">Default yearly credits (days)</label>
+            <input id="lt-days" name="days" type="number" min="1" max="365" class="input-sm" placeholder="e.g. 5" value="@Model.NewDays" />
+        </div>
+        <button type="submit" class="btn btn-primary">Add Leave Type</button>
+    </form>
+    <span class="field-error" role="alert">@Model.Error</span>
+</section>
+
+@foreach (var t in Model.Types)
+{
+    @* ---------- Edit ---------- *@
+    <div class="modal-backdrop" id="edit-lt-@t.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="elt-@t.Id" method="post" action="/Preview/EditLeaveType/@t.Id" novalidate>
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="elt-@t.Id">Edit Leave Type · @t.Name</h2>
+                    <p class="muted small">Employees still on the old default (@t.DefaultDays.ToString("0.#") days) move to the new one. Credits HR adjusted by hand stay as they are.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            <div class="field">
+                <label for="elt-name-@t.Id">Name</label>
+                <input id="elt-name-@t.Id" name="name" value="@t.Name" maxlength="100" required />
+            </div>
+            <div class="field">
+                <label for="elt-days-@t.Id">Default yearly credits (days)</label>
+                <input id="elt-days-@t.Id" name="days" type="number" min="1" max="365" step="0.5" value="@t.DefaultDays.ToString("0.#")" required />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+
+    @* ---------- Delete (only a type nobody has filed or used) ---------- *@
+    <div class="modal-backdrop" id="del-lt-@t.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dlt-@t.Id" method="post" action="/Preview/DeleteLeaveType/@t.Id">
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="dlt-@t.Id">Delete @t.Name?</h2>
+                    @if (t.CanDelete)
+                    {
+                        <p class="muted small">It is removed from every employee’s balance. This can’t be undone.</p>
+                    }
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            @if (t.CanDelete)
+            {
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline-plain" data-close>Keep It</button>
+                    <button type="submit" class="btn btn-danger">Delete Leave Type</button>
+                </div>
+            }
+            else
+            {
+                <p class="notice notice-error">
+                    @t.Name can’t be deleted because @(t.RequestCount > 0 ? $"{t.RequestCount} request(s) use it" : "employees have already used it"). It stays so past requests and balances still make sense. You can rename it instead.
+                </p>
+                <div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Close</button></div>
+            }
+        </form>
+    </div>
+}

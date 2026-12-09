@@ -14,5 +14,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         public string? EmployeeNumber { get; set; }
 
         public bool IsActive { get; set; } = true;
+
+        [Required]
+        [MaxLength(20)]
+        public string AccountStatus { get; set; } = "Approved";
     }
 }

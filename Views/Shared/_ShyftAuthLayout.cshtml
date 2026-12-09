@@ -1,0 +1,37 @@
+@* Log in / Create account pages: the prototype's split screen.
+   Left: black brand panel. Right: the page's form card (RenderBody). *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · shyft.</title>
+    <link rel="icon" href="~/images/shyft-mark-dark.png" />
+    <link rel="stylesheet" href="~/css/shyft.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="login">
+        <section class="login-brand" aria-label="About shyft.">
+            <span class="login-eyebrow">Employee Leave &amp; Overtime System</span>
+            <div class="login-hero">
+                <img src="~/images/shyft-mark-dark.png" alt="" class="login-mark" />
+                <div>
+                    <p class="login-wordmark">Shyft<span>.</span></p>
+                    <p class="login-tagline">Less paperwork, more time.</p>
+                </div>
+            </div>
+            <ul class="login-points">
+                <li><span class="point point-orange" aria-hidden="true"></span>File leave in under a minute</li>
+                <li><span class="point point-yellow" aria-hidden="true"></span>Track every request live</li>
+                <li><span class="point point-white" aria-hidden="true"></span>No more paper forms</li>
+            </ul>
+        </section>
+        <section class="login-form-side">
+            @RenderBody()
+        </section>
+    </div>
+
+    @* Fields are checked on the server; errors show under each field. *@
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

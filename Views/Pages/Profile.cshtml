@@ -1,0 +1,65 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.ProfileModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "My Profile";
+}
+
+<div class="page-head">
+    <div>
+        <h2>My Profile</h2>
+        <p>Your account details. Only your email and phone number can be changed here.</p>
+    </div>
+</div>
+
+@if (TempData["Success"] is string ok)
+{
+    <div class="notice" role="status">@ok</div>
+}
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="pd">
+        <div class="profile-head">
+            <div class="avatar avatar-yellow avatar-lg" aria-hidden="true">@Model.Initials</div>
+            <div>
+                <h2 id="pd" style="font-size:22px">@Model.Name</h2>
+                <p class="muted">@Model.RoleLabel@(Model.Department == "—" ? "" : " · " + Model.Department)</p>
+            </div>
+        </div>
+        <dl class="detail">
+            <dt>Employee ID</dt><dd>@Model.EmployeeId</dd>
+            <dt>Role</dt><dd>@Model.RoleLabel</dd>
+            <dt>Department</dt><dd>@Model.Department</dd>
+            <dt>Position</dt><dd>@Model.Position</dd>
+            @if (Model.DepartmentHead != null)
+            {
+                <dt>Department head</dt><dd>@Model.DepartmentHead</dd>
+            }
+            @if (Model.HireDate.HasValue)
+            {
+                <dt>Date hired</dt><dd>@Model.HireDate.Value.ToString("MMMM d, yyyy")</dd>
+            }
+        </dl>
+        <p class="note">Your name, role, department and position are managed by the System Administrator.</p>
+    </section>
+
+    <section class="card panel panel-narrow" aria-labelledby="ci">
+        <div class="panel-head"><h2 id="ci">Contact Information</h2></div>
+        <form method="post" action="/Preview/Profile" novalidate style="display:flex;flex-direction:column;gap:16px">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+            <div class="field">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" type="email" autocomplete="email" />
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Phone"></label>
+                <input asp-for="Phone" type="tel" autocomplete="tel" placeholder="e.g. 0917 123 4567" />
+                <span asp-validation-for="Phone" class="field-error"></span>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </section>
+</div>

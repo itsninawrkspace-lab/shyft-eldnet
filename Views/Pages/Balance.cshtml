@@ -1,0 +1,131 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.BalancePageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Leave Balance";
+    string D(decimal v) => v.ToString("0.#");
+}
+
+<div class="page-head">
+    <div>
+        <h2>Leave Balance · @Model.Year</h2>
+        <p>Credits are deducted only when HR approves a request. Pending requests are held, not deducted.</p>
+    </div>
+    <a href="/Preview/Create" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
+</div>
+
+<section class="section" aria-labelledby="sum">
+    <h2 id="sum" class="visually-hidden">Summary</h2>
+    <div class="stats-grid">
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("wallet")</span>Yearly Credits</div>
+            <span class="stat-value">@D(Model.TotalCredits)</span>
+            <span class="muted small">days, all leave types</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("check")</span>Used</div>
+            <span class="stat-value">@D(Model.TotalUsed)</span>
+            <span class="muted small">days approved by HR</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("clock")</span>In Pending Requests</div>
+            <span class="stat-value">@D(Model.TotalPending)</span>
+            <span class="muted small">days held until decided</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("calendar")</span>Remaining</div>
+            <span class="stat-value">@D(Model.TotalRemaining)</span>
+            <span class="muted small">@D(Model.TotalAvailable) free to file now</span>
+        </div>
+    </div>
+</section>
+
+<section class="card panel" aria-labelledby="bt">
+    <div class="panel-head"><h2 id="bt">By Leave Type</h2></div>
+    @if (!Model.Rows.Any())
+    {
+        <p class="muted">HR hasn’t added any leave types yet.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Leave type</th>
+                        <th scope="col">Yearly credits</th>
+                        <th scope="col">Used</th>
+                        <th scope="col">In pending requests</th>
+                        <th scope="col">Remaining</th>
+                        <th scope="col">Left</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="strong">@r.Name</td>
+                            <td>@D(r.Credits)</td>
+                            <td>@D(r.Used)</td>
+                            <td>@(r.Pending > 0 ? D(r.Pending) : "—")</td>
+                            <td class="strong">
+                                @D(r.Remaining)
+                                @if (r.Pending > 0)
+                                {
+                                    <span class="muted small">(@D(r.Available) free)</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="bar-cell">
+                                    <div class="progress" role="progressbar" aria-label="@r.Name days left" aria-valuenow="@r.PercentLeft" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar" style="width:@r.PercentLeft%"></div>
+                                    </div>
+                                    <span class="muted small">@r.PercentLeft%</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card panel" aria-labelledby="tk">
+    <div class="panel-head"><h2 id="tk">Leave Taken</h2><a href="/Preview/Index" class="link">All My Requests</a></div>
+    @if (!Model.Taken.Any())
+    {
+        <p class="muted">No approved leave yet this year.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Leave type</th>
+                        <th scope="col">Dates</th>
+                        <th scope="col">Deducted</th>
+                        <th scope="col">Approved by</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.Taken)
+                    {
+                        <tr>
+                            <td class="muted">@t.Id</td>
+                            <td class="strong">@t.Type</td>
+                            <td>@t.When</td>
+                            <td>@t.Length</td>
+                            <td class="muted">@t.ApprovedBy</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (Model.UsedOutsideRequests > 0)
+    {
+        <p class="muted small">@D(Model.UsedOutsideRequests) more @(Model.UsedOutsideRequests == 1 ? "day was" : "days were") recorded as used by HR without a request in Shyft.</p>
+    }
+</section>

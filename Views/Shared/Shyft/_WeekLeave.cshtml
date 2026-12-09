@@ -1,0 +1,26 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.WeekLeaveModel
+<ol class="week-strip" aria-label="This week">
+    @foreach (var day in Model.Days)
+    {
+        <li class="day @(day.IsToday ? "today" : "")" aria-current="@(day.IsToday ? "date" : null)">
+            <span class="day-name">@day.Date.ToString("ddd").ToUpperInvariant()</span>
+            <span class="day-num">@day.Date.Day</span>
+            <span class="day-dot">@Html.Raw(day.Out > 0 ? $"{day.Out} out" : "&nbsp;")</span>
+        </li>
+    }
+</ol>
+<h3 class="label">@Model.Label (@Model.People.Count)</h3>
+<ul class="people">
+    @if (!Model.People.Any())
+    {
+        <li class="muted small">No one is on approved leave this week.</li>
+    }
+    @foreach (var p in Model.People)
+    {
+        <li class="person-row">
+            <div class="avatar avatar-soft" aria-hidden="true">@p.Initials</div>
+            <div class="person-main"><span class="strong">@p.Name</span><span class="muted small">@p.Position</span></div>
+            <div class="person-end"><span class="strong small">@p.Title</span><span class="muted xsmall">@p.When</span></div>
+        </li>
+    }
+</ul>

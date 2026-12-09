@@ -1,0 +1,68 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.HrDashModel
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Dashboard";
+    var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
+    var requestsUrl = preview ? "/Preview/HrRequests" : "#";
+}
+
+<section class="section" aria-labelledby="ov">
+    <div class="section-head">
+        <h2 id="ov">Overview</h2>
+        <a href="@requestsUrl" class="btn btn-outline">@ShyftIcons.Get("list")Review Requests</a>
+    </div>
+    <div class="stats-grid">
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("users")</span>Total Employees</div>
+            <span class="stat-value">@Model.TotalEmployees</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("umbrella")</span>On Leave Today</div>
+            <span class="stat-value">@Model.OnLeaveToday</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("clock")</span>Pending HR Review</div>
+            <span class="stat-value">@Model.PendingHr</span>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("check")</span>Approved This Month</div>
+            <span class="stat-value">@Model.ApprovedThisMonth</span>
+        </div>
+    </div>
+</section>
+
+<section class="card panel" aria-labelledby="q">
+    <div class="panel-head"><h2 id="q">Waiting for Final Decision</h2><a href="@requestsUrl" class="linklike">View All</a></div>
+    <partial name="~/Views/Shared/Shyft/_HrTable.cshtml" model="Model.Queue" />
+</section>
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="ra">
+        <div class="panel-head"><h2 id="ra">Recent Activity</h2></div>
+        <ul class="list">
+            @if (!Model.Activity.Any())
+            {
+                <li class="empty">No activity yet.</li>
+            }
+            @foreach (var a in Model.Activity)
+            {
+                <li class="list-row">
+                    <span class="bullet" aria-hidden="true"></span>
+                    <div class="list-row-main"><span class="strong-500">@a.Actor: @a.Text</span><span class="muted small">@a.RoleLabel</span></div>
+                    <div class="list-row-end">
+                        <span class="muted xsmall">@a.Ago</span>
+                        @if (!string.IsNullOrEmpty(a.Status))
+                        {
+                            <span class="badge @ShyftUi.BadgeClass(a.Status)">@a.Status</span>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+    <section class="card panel panel-narrow" aria-labelledby="wk">
+        <div class="panel-head"><h2 id="wk">This Week's Leave</h2></div>
+        <partial name="~/Views/Shared/Shyft/_WeekLeave.cshtml" model="Model.Week" />
+    </section>
+</div>

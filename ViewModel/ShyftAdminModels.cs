@@ -1,0 +1,187 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Employee_Leave_and_Overtime_Management_System.ViewModel
+{
+    // View models for the System Administrator pages, HR Reports and Notifications.
+    // The preview fills them with sample data; the real controllers can fill the
+    // same classes from the database later, so the views don't change.
+
+    public class OptionModel
+    {
+        public string Value { get; set; } = "";
+        public string Text { get; set; } = "";
+    }
+
+    // ---------------- User Accounts ----------------
+    public class AccountsPageModel
+    {
+        public string Tab { get; set; } = "All";
+        public string? Query { get; set; }
+        public List<TabModel> Tabs { get; set; } = new();
+        public List<AccountRowModel> Accounts { get; set; } = new();
+        public List<RegistrationRowModel> Registrations { get; set; } = new();
+        public List<OptionModel> Departments { get; set; } = new();
+
+        // Create Account form; shown again with errors when it fails.
+        public CreateAccountForm Form { get; set; } = new();
+        public bool ShowCreateForm { get; set; }
+    }
+
+    public class AccountRowModel
+    {
+        public string Id { get; set; } = "";
+        public string EmployeeId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Role { get; set; } = "";
+        public string RoleLabel { get; set; } = "";
+        public string? DeptId { get; set; }
+        public string Department { get; set; } = "—";
+        public string Position { get; set; } = "";
+        public bool Active { get; set; }
+        public bool IsMe { get; set; }
+        public bool IsHead { get; set; }
+        public string? Phone { get; set; }
+        public DateTime? Hired { get; set; }
+
+        public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    public class RegistrationRowModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Ago { get; set; } = "";
+    }
+
+    public class CreateAccountForm
+    {
+        [Required(ErrorMessage = "Enter the first name.")]
+        [StringLength(50)]
+        [Display(Name = "First name")]
+        public string FirstName { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter the last name.")]
+        [StringLength(50)]
+        [Display(Name = "Last name")]
+        public string LastName { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter a work email.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        [StringLength(100)]
+        [Display(Name = "Work email")]
+        public string Email { get; set; } = "";
+
+        // Employee | HR | Admin. Department Heads are assigned on the Departments page.
+        [Required(ErrorMessage = "Choose a role.")]
+        public string Role { get; set; } = "Employee";
+
+        [Display(Name = "Department")]
+        public string? DeptId { get; set; }
+
+        [Required(ErrorMessage = "Enter the position.")]
+        [StringLength(100)]
+        public string Position { get; set; } = "";
+    }
+
+    // ---------------- Departments ----------------
+    public class DepartmentsPageModel
+    {
+        public List<DeptRowModel> Departments { get; set; } = new();
+        public string? NewName { get; set; }
+        public string? Error { get; set; }
+    }
+
+    public class DeptRowModel
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string? HeadId { get; set; }
+        public string? HeadName { get; set; }
+        public int Members { get; set; }
+        public int WaitingForHead { get; set; }
+        public int AllMembers { get; set; }                          // active + inactive accounts
+        public List<OptionModel> Candidates { get; set; } = new();   // active Employees in this department
+        // Only an empty department can be deleted, so no account is left without one.
+        public bool CanDelete => AllMembers == 0;
+    }
+
+    // ---------------- Activity Log ----------------
+    public class LogsPageModel
+    {
+        public List<TabModel> Tabs { get; set; } = new();
+        public List<LogRowModel> Rows { get; set; } = new();
+    }
+
+    public class LogRowModel
+    {
+        public string When { get; set; } = "";
+        public string Ago { get; set; } = "";
+        public string Actor { get; set; } = "";
+        public string RoleLabel { get; set; } = "";
+        public string Text { get; set; } = "";
+        public string? Status { get; set; }
+        public string Kind { get; set; } = "";
+    }
+
+    // ---------------- Admin dashboard extras ----------------
+    public class DeptOverviewModel
+    {
+        public string Name { get; set; } = "";
+        public string? HeadName { get; set; }
+        public int Members { get; set; }
+    }
+
+    // ---------------- HR Reports ----------------
+    public class HrReportsModel
+    {
+        public int Year { get; set; }
+        public DateTime GeneratedAt { get; set; }
+        public int Employees { get; set; }
+        public int TotalRequests { get; set; }
+        public int Approved { get; set; }
+        public int Rejected { get; set; }
+        public int Open { get; set; }
+        public int ApprovalRate { get; set; }        // % of decided requests that were approved
+        public decimal OvertimeHours { get; set; }   // approved
+        public decimal UndertimeHours { get; set; }  // approved
+        public List<TypeReportRow> ByType { get; set; } = new();
+        public List<DeptReportRow> ByDept { get; set; } = new();
+        public List<OptionModel> ByStatus { get; set; } = new();   // Text = label, Value = count
+    }
+
+    public class TypeReportRow
+    {
+        public string Name { get; set; } = "";
+        public decimal Credits { get; set; }
+        public decimal Used { get; set; }
+        public decimal Pending { get; set; }
+        public int PercentUsed => Credits > 0 ? (int)Math.Round(Used / Credits * 100) : 0;
+    }
+
+    public class DeptReportRow
+    {
+        public string Name { get; set; } = "";
+        public string Head { get; set; } = "—";
+        public int Employees { get; set; }
+        public decimal DaysUsed { get; set; }
+        public int Approved { get; set; }
+        public int Pending { get; set; }
+        public int OnLeaveToday { get; set; }
+    }
+
+    // ---------------- Notifications (every role) ----------------
+    public class NotificationsPageModel
+    {
+        public List<NotificationRowModel> Items { get; set; } = new();
+    }
+
+    public class NotificationRowModel
+    {
+        public string Text { get; set; } = "";
+        public string Ago { get; set; } = "";
+        public bool Unread { get; set; }
+    }
+}

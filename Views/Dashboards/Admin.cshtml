@@ -1,0 +1,136 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.AdminDashModel
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Dashboard";
+    var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
+    // Real (database) pages for when preview mode is off.
+    var accountsUrl = preview ? "/Preview/Accounts" : "/Admin/UserAccounts";
+    var createUrl = preview ? "/Preview/Accounts?create=true" : "/Admin/CreateAccount";
+    var requestsUrl = preview ? "/Preview/Accounts?tab=Registrations" : "/Admin/PendingRegistrations";
+    var departmentsUrl = preview ? "/Preview/Departments" : "/Departments";
+    var logsUrl = preview ? "/Preview/Logs" : "/AdminTools/ActivityLogs";
+    var noHead = Model.DepartmentsWithoutHead;
+    var inactive = Model.TotalAccounts - Model.ActiveAccounts;
+}
+
+<section class="section" aria-labelledby="ov">
+    <div class="section-head">
+        <h2 id="ov">Overview</h2>
+        <a href="@createUrl" class="btn btn-primary">@ShyftIcons.Get("plus")Create Account</a>
+    </div>
+    <div class="stats-grid">
+        <a class="card stat-card stat-link" href="@accountsUrl">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("users")</span>User Accounts</div>
+            <span class="stat-value">@Model.TotalAccounts</span>
+            <span class="muted small">@Model.ActiveAccounts active · @inactive inactive</span>
+        </a>
+        <a class="card stat-card stat-link @(Model.PendingRegistrations > 0 ? "stat-card-warning" : "")" href="@requestsUrl">
+            <div class="stat-label"><span class="icon-tile @(Model.PendingRegistrations > 0 ? "icon-tile-yellow" : "")">@ShyftIcons.Get("clock")</span>Account Requests</div>
+            <span class="stat-value">@Model.PendingRegistrations</span>
+            <span class="small">@(Model.PendingRegistrations > 0 ? "Waiting for your approval" : "No sign-ups waiting")</span>
+        </a>
+        <a class="card stat-card stat-link" href="@departmentsUrl">
+            <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("building")</span>Departments</div>
+            <span class="stat-value">@Model.Departments</span>
+            <span class="muted small">@(Model.Departments - noHead.Count) with a head</span>
+        </a>
+        <div class="card stat-card @(noHead.Any() ? "stat-card-warning" : "")">
+            <div class="stat-label"><span class="icon-tile @(noHead.Any() ? "icon-tile-yellow" : "")">@ShyftIcons.Get("alert")</span>Departments Without a Head</div>
+            <span class="stat-value">@noHead.Count</span>
+            <span class="small">
+                @if (noHead.Any())
+                {
+                    @string.Join(", ", noHead)<text> · </text><a href="@departmentsUrl" class="linklike">Assign head</a>
+                }
+                else
+                {
+                    <text>Every department has a head.</text>
+                }
+            </span>
+        </div>
+    </div>
+</section>
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="rq">
+        <div class="panel-head"><h2 id="rq">Account Requests</h2><a href="@requestsUrl" class="linklike">Review All</a></div>
+        <ul class="list">
+            @if (!Model.Registrations.Any())
+            {
+                <li class="empty">No one is waiting. New sign-ups from the Create account page show up here.</li>
+            }
+            @foreach (var r in Model.Registrations)
+            {
+                <li class="list-row list-row-center">
+                    <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(r.Name.Split(' ').Take(2).Select(p => p[0]))</div>
+                    <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email</span></div>
+                    <div class="list-row-end">
+                        <span class="muted xsmall">@r.Ago</span>
+                        <a href="@requestsUrl" class="btn btn-outline-plain btn-sm">Review</a>
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+    <section class="card panel panel-narrow" aria-labelledby="dp">
+        <div class="panel-head"><h2 id="dp">Departments</h2><a href="@departmentsUrl" class="linklike">Manage</a></div>
+        <div class="dept-list">
+            @foreach (var d in Model.DepartmentList)
+            {
+                <div class="dept-line">
+                    <div class="list-row-main">
+                        <span class="strong">@d.Name</span>
+                        <span class="muted small">@ShyftUi.Plural(d.Members, "employee")</span>
+                    </div>
+                    @if (d.HeadName != null)
+                    {
+                        <span class="small">Head: @d.HeadName</span>
+                    }
+                    else
+                    {
+                        <span class="badge badge-pending">Needs head</span>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</div>
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="ac">
+        <div class="panel-head"><h2 id="ac">Recent Account Changes</h2><a href="@accountsUrl" class="linklike">Manage Accounts</a></div>
+        <ul class="list">
+            @if (!Model.AccountChanges.Any())
+            {
+                <li class="empty">No account changes yet.</li>
+            }
+            @foreach (var a in Model.AccountChanges)
+            {
+                <li class="list-row">
+                    <span class="bullet" aria-hidden="true"></span>
+                    <div class="list-row-main"><span class="strong-500">@a.Text</span><span class="muted small">by @a.Actor</span></div>
+                    <div class="list-row-end">
+                        <span class="muted xsmall">@a.Ago</span>
+                        @if (!string.IsNullOrEmpty(a.Status))
+                        {
+                            <span class="badge @ShyftUi.BadgeClass(a.Status)">@a.Status</span>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+    <section class="card panel panel-narrow" aria-labelledby="lg">
+        <div class="panel-head"><h2 id="lg">Activity Log</h2><a href="@logsUrl" class="linklike">View All</a></div>
+        <ul class="list">
+            @foreach (var l in Model.Logs)
+            {
+                <li class="log-row">
+                    <span class="muted xsmall log-time">@l.Ago</span>
+                    <div class="list-row-main"><span class="strong">@l.Actor (@l.RoleLabel)</span><span class="small">@l.Text</span></div>
+                </li>
+            }
+        </ul>
+    </section>
+</div>

@@ -1,0 +1,165 @@
+@model List<Employee_Leave_and_Overtime_Management_System.ViewModel.LeaveRequestListItem>
+@using Employee_Leave_and_Overtime_Management_System.Controllers
+@using Employee_Leave_and_Overtime_Management_System.ViewModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "My Requests";
+    var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
+    var path = Context.Request.Path.Value;
+    var back = Context.Request.Path + Context.Request.QueryString;
+
+    // Status tabs, as in the prototype: All / Pending / Returned / Approved / Rejected / Cancelled.
+    // Filtering happens here so the real controller and the preview share the same view.
+    var groups = new (string Label, Func<LeaveRequestListItem, bool> Match)[]
+    {
+        ("All", _ => true),
+        ("Pending", r => r.Status == LeaveStatus.PendingHead || r.Status == LeaveStatus.PendingHR),
+        ("Returned", r => r.Status == LeaveStatus.Returned),
+        ("Approved", r => r.Status == LeaveStatus.Approved),
+        ("Rejected", r => r.Status == LeaveStatus.Rejected),
+        ("Cancelled", r => r.Status == LeaveStatus.Cancelled),
+    };
+    var tab = groups.Any(g => g.Label == Context.Request.Query["tab"]) ? Context.Request.Query["tab"].ToString() : "All";
+    var rows = Model.Where(groups.First(g => g.Label == tab).Match).ToList();
+    var tabs = groups.Select(g => new TabModel
+    {
+        Label = g.Label,
+        Selected = g.Label == tab,
+        Url = $"{path}?tab={g.Label}",
+        // Returned requests need the employee's action, so they get a count.
+        Count = g.Label == "Returned" ? Model.Count(g.Match) : 0
+    }).ToList();
+
+    string BadgeClass(string status) => status switch
+    {
+        LeaveStatus.Approved => "badge-approved",
+        LeaveStatus.Rejected => "badge-rejected",
+        LeaveStatus.Returned => "badge-returned",
+        LeaveStatus.PendingHead or LeaveStatus.PendingHR => "badge-pending",
+        _ => "badge-neutral"
+    };
+
+    string StatusText(string status) => status switch
+    {
+        LeaveStatus.PendingHead => "Pending · Dept Head",
+        LeaveStatus.PendingHR => "Pending · HR",
+        _ => status
+    };
+
+    string When(LeaveRequestListItem r) => r.WhenText ?? (r.StartDate.Date == r.EndDate.Date
+        ? r.StartDate.ToString("MMM d, yyyy")
+        : $"{r.StartDate:MMM d} – {r.EndDate:MMM d, yyyy}");
+
+    string Length(LeaveRequestListItem r) => r.LengthText ?? $"{r.Days} {(r.Days == 1 ? "day" : "days")}";
+}
+
+<div class="page-head">
+    <div>
+        <h2>My Requests</h2>
+        <p>Leave credits are deducted only when HR approves. Pending leave holds its days. Click a request to see its history.</p>
+    </div>
+    <div class="actions">
+        @if (preview)
+        {
+            <a href="/Preview/Overtime" class="btn btn-outline-plain">@ShyftIcons.Get("clock")Overtime</a>
+            <a href="/Preview/Undertime" class="btn btn-outline-plain">@ShyftIcons.Get("clock")Undertime</a>
+        }
+        <a asp-action="Create" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="notice" role="status">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="notice notice-error" role="alert">@error</div>
+}
+
+<section class="card panel">
+    <div class="panel-toolbar">
+        <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="tabs" />
+    </div>
+
+    @if (!rows.Any())
+    {
+        <p class="empty">@(Model.Any() ? $"No {tab.ToLower()} requests." : "You haven't filed any requests yet.")</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Request</th>
+                        <th scope="col">When</th>
+                        <th scope="col">Length</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Filed</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        <tr>
+                            <td class="muted">@r.Id</td>
+                            <td class="strong">
+                                @if (preview)
+                                {
+                                    <a class="row-link" href="/Preview/Details/@r.Id">@r.LeaveType</a>
+                                }
+                                else
+                                {
+                                    @r.LeaveType
+                                }
+                            </td>
+                            <td>@When(r)</td>
+                            <td>@Length(r)</td>
+                            <td class="muted">@r.Reason</td>
+                            <td class="muted">@r.DateFiled.ToString("MMM d")</td>
+                            <td><span class="badge @BadgeClass(r.Status)">@StatusText(r.Status)</span></td>
+                            <td>
+                                <div class="actions">
+                                    @if (preview && r.Status == LeaveStatus.Returned)
+                                    {
+                                        <a href="/Preview/Edit/@r.Id" class="btn btn-sm btn-primary">Edit</a>
+                                    }
+                                    @if (LeaveStatus.Open.Contains(r.Status))
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-plain btn-danger-text" data-open="cancel-@r.Id">Cancel</button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@* One "Cancel request?" dialog per open request (replaces the browser's confirm box). *@
+@foreach (var r in rows.Where(r => LeaveStatus.Open.Contains(r.Status)))
+{
+    <div class="modal-backdrop" id="cancel-@r.Id" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cn-@r.Id" method="post"
+              action="@Url.Action("Cancel", new { id = r.Id, back })">
+            @Html.AntiForgeryToken()
+            <div class="modal-head">
+                <div>
+                    <h2 id="cn-@r.Id">Cancel request #@r.Id?</h2>
+                    <p class="muted small">@r.LeaveType · @When(r). Reviewers will no longer see it. This can’t be undone; file a new request if you need it again.</p>
+                </div>
+                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline-plain" data-close>Keep Request</button>
+                <button type="submit" class="btn btn-danger">Cancel Request</button>
+            </div>
+        </form>
+    </div>
+}

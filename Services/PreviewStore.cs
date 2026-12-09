@@ -1,5 +1,6 @@
 using Employee_Leave_and_Overtime_Management_System.Controllers;
 using Employee_Leave_and_Overtime_Management_System.Helpers;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 
 namespace Employee_Leave_and_Overtime_Management_System.Services
@@ -200,7 +201,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         private static string DeptName(PUser u) => Dept(u.DeptId)?.Name ?? "—";
         private static PType? Type(int? id) => Types.FirstOrDefault(t => t.Id == id);
         private static decimal Remaining(string uid, int tid) => Balances.TryGetValue((uid, tid), out var b) ? b.Total - b.Used : 0;
-        private static bool IsOpen(string s) => s == LeaveStatus.PendingHead || s == LeaveStatus.PendingHR || s == LeaveStatus.Returned;
+        private static bool IsOpen(string s) => RequestRules.IsOpen(s);
+
+        // A user's requests in the shape the shared rules expect. exceptId leaves out the one being edited.
+        private static List<ExistingRequest> MineForRules(string uid, int? exceptId) =>
+            Requests.Where(r => r.UserId == uid && r.Id != exceptId)
+                .Select(r => new ExistingRequest(r.Id, r.Kind, r.Status, r.From, r.To, r.T1, r.T2, When(r)))
+                .ToList();
         // Days held by open requests. exceptId leaves out the request being edited.
         private static decimal PendingDays(string uid, int tid, int? exceptId = null) =>
             Requests.Where(r => r.UserId == uid && r.Kind == "Leave" && r.LeaveTypeId == tid && IsOpen(r.Status) && r.Id != exceptId).Sum(r => r.Days);
@@ -215,14 +222,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             r.Status == LeaveStatus.PendingHead && HeadOf(User(r.UserId))?.Id == viewer.Id;
 
         // Who reviews a new request first?
-        private static (string Status, string? Note) RouteFor(PUser u)
+        private static RequestRoute RouteFor(PUser u)
         {
             var d = Dept(u.DeptId);
-            if (d == null || d.HeadId == null) return (LeaveStatus.PendingHR, $"Sent to HR: {(d?.Name ?? "no department")} has no department head");
-            if (d.HeadId == u.Id) return (LeaveStatus.PendingHR, "Sent to HR: requester is the department head");
-            var head = Users.FirstOrDefault(x => x.Id == d.HeadId);
-            if (head == null || !head.Active) return (LeaveStatus.PendingHR, $"Sent to HR: {d.Name} has no active department head");
-            return (LeaveStatus.PendingHead, null);
+            var head = d?.HeadId == null ? null : Users.FirstOrDefault(x => x.Id == d.HeadId);
+            return RequestRules.RouteFor(new RouteInput(d?.Name, head?.Id, head?.Active == true, u.Id));
         }
 
         private static string Title(PRequest r) => r.Kind == "Leave" ? Type(r.LeaveTypeId)?.Name ?? "Leave" : r.Kind;
@@ -478,30 +482,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     return errs;
                 }
 
-                if (type == null) errs[nameof(f.LeaveTypeId)] = "Choose a leave type.";
-                if (f.StartDate == null || f.EndDate == null) errs[nameof(f.StartDate)] = "Choose the start and end dates.";
-                else if (f.StartDate.Value.Date < today) errs[nameof(f.StartDate)] = "The start date can't be in the past.";
-                else if (f.EndDate.Value.Date < f.StartDate.Value.Date) errs[nameof(f.EndDate)] = "The end date must be on or after the start date.";
-
-                decimal days = 0;
-                if (!errs.ContainsKey(nameof(f.StartDate)) && !errs.ContainsKey(nameof(f.EndDate)))
-                {
-                    var from = f.StartDate!.Value.Date;
-                    var to = f.EndDate!.Value.Date;
-                    days = (to - from).Days + 1;
-                    var clash = Requests.FirstOrDefault(r => r.UserId == uid && r.Kind == "Leave" && r.Id != f.EditId
-                        && (IsOpen(r.Status) || r.Status == LeaveStatus.Approved) && r.From <= to && r.To >= from);
-                    if (clash != null)
-                        errs[nameof(f.StartDate)] = $"These dates overlap your request #{clash.Id} ({When(clash)}).";
-                    else if (type != null)
-                    {
-                        var left = Remaining(uid, type.Id) - PendingDays(uid, type.Id, f.EditId);
-                        if (days > left)
-                            errs[nameof(f.LeaveTypeId)] = $"Not enough credits: {left:0.#} {type.Name} day(s) available after your pending requests.";
-                    }
-                }
-                if (reason.Length == 0) errs[nameof(f.Reason)] = "Add a short reason.";
+                // All the checks live in RequestRules.CheckLeave (shared with the database version).
+                decimal? available = type == null ? null : Remaining(uid, type.Id) - PendingDays(uid, type.Id, f.EditId);
+                foreach (var (field, msg) in RequestRules.CheckLeave(type?.Id, type?.Name, f.StartDate, f.EndDate, reason,
+                             today, MineForRules(uid, f.EditId), available))
+                    errs[field] = msg;
                 if (errs.Any()) return errs;
+                var days = RequestRules.LeaveDays(f.StartDate!.Value, f.EndDate!.Value);
 
                 if (editing != null)
                 {
@@ -622,33 +609,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     return errs;
                 }
 
-                if (f.Date == null) errs[nameof(f.Date)] = "Choose the date.";
-                else if (f.Date.Value.Date < today) errs[nameof(f.Date)] = "The date can't be in the past.";
-
-                if (f.StartTime == null || f.EndTime == null)
-                    errs[nameof(f.StartTime)] = kind == "Overtime" ? "Enter the start and end time." : "Enter when you leave and when your shift usually ends.";
-                else if (f.EndTime <= f.StartTime)
-                    errs[nameof(f.StartTime)] = kind == "Overtime" ? "The end time must be after the start time." : "You must leave before the end of your shift.";
-
-                if (!errs.Any())
-                {
-                    var day = f.Date!.Value.Date;
-                    var onLeave = ApprovedLeaveIn(new[] { uid }, day, day).FirstOrDefault();
-                    if (onLeave != null)
-                        errs[nameof(f.Date)] = $"You are on approved leave that day (#{onLeave.Id}).";
-                    else
-                    {
-                        // One undertime per day; overtime can't overlap another overtime.
-                        var clash = Requests.FirstOrDefault(r => r.UserId == uid && r.Kind == kind && r.From == day && r.Id != f.EditId
-                            && (IsOpen(r.Status) || r.Status == LeaveStatus.Approved)
-                            && (kind == "Undertime" || (r.T1 < f.EndTime && r.T2 > f.StartTime)));
-                        if (clash != null)
-                            errs[nameof(f.StartTime)] = kind == "Undertime"
-                                ? $"You already filed undertime for this day (#{clash.Id})."
-                                : $"This overlaps your overtime request #{clash.Id} ({When(clash)}).";
-                    }
-                }
-                if (reason.Length == 0) errs[nameof(f.Reason)] = "Add a short reason.";
+                // All the checks live in RequestRules.CheckTime (shared with the database version).
+                int? onLeave = f.Date == null ? null : ApprovedLeaveIn(new[] { uid }, f.Date.Value.Date, f.Date.Value.Date).FirstOrDefault()?.Id;
+                foreach (var (field, msg) in RequestRules.CheckTime(kind, f.Date, f.StartTime, f.EndTime, reason,
+                             today, MineForRules(uid, f.EditId), onLeave))
+                    errs[field] = msg;
                 if (errs.Any()) return errs;
 
                 if (editing != null)
@@ -658,7 +623,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         x.From = x.To = f.Date!.Value.Date;
                         x.T1 = f.StartTime;
                         x.T2 = f.EndTime;
-                        x.Hours = (decimal)(f.EndTime!.Value - f.StartTime!.Value).TotalHours;
+                        x.Hours = RequestRules.Hours(f.StartTime!.Value, f.EndTime!.Value);
                         x.Reason = reason;
                     });
                     return errs;
@@ -674,7 +639,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     To = f.Date!.Value.Date,
                     T1 = f.StartTime,
                     T2 = f.EndTime,
-                    Hours = (decimal)(f.EndTime!.Value - f.StartTime!.Value).TotalHours,
+                    Hours = RequestRules.Hours(f.StartTime!.Value, f.EndTime!.Value),
                     Reason = reason,
                     Status = route.Status,
                     CreatedAt = DateTime.Now
@@ -703,7 +668,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             lock (Gate)
             {
                 var r = Requests.FirstOrDefault(x => x.Id == id && x.UserId == uid);
-                if (r == null || !IsOpen(r.Status)) return "This request can no longer be cancelled.";
+                if (r == null || !RequestRules.CanCancel(r.Status, isOwner: true)) return "This request can no longer be cancelled.";
                 r.Status = LeaveStatus.Cancelled;
                 r.History.Add(new("Cancelled by employee", User(uid).Name, DateTime.Now));
                 Log(User(uid), "request", $"Cancelled a {Title(r).ToLower()} request", "Cancelled");
@@ -723,12 +688,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 var owner = User(r.UserId);
                 var title = Title(r).ToLower();
                 why = (why ?? "").Trim();
-                var needsReason = mode is "head-return" or "head-reject" or "hr-return" or "hr-reject";
-                if (needsReason && why.Length == 0) return "Add a short reason.";
+                if (RequestRules.NeedsReason(mode) && why.Length == 0) return "Add a short reason.";
 
                 if (mode.StartsWith("head-"))
                 {
-                    if (!IsMyReview(r, u)) return "This request is no longer waiting for your review.";
+                    var headError = RequestRules.CheckHeadReview(r.Status, HeadOf(owner)?.Id == u.Id, r.UserId == u.Id);
+                    if (headError != null) return headError;
                     r.HeadReviewerId = u.Id;
                     r.HeadReviewedAt = DateTime.Now;
                     if (mode == "head-return")
@@ -741,7 +706,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         return $"Returned to {owner.Name.Split(' ')[0]} with your note.";
                     }
                     var approve = mode == "head-approve";
-                    r.Recommendation = approve ? "Recommend Approval" : "Recommend Rejection";
+                    r.Recommendation = RequestRules.Recommendation(approve);
                     r.Status = LeaveStatus.PendingHR;
                     r.History.Add(new(approve ? "Recommended for approval" : $"Recommended for rejection: {why}", u.Name, DateTime.Now));
                     var word = approve ? "approval for" : "rejection of";
@@ -753,16 +718,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 }
 
                 // Only HR makes the final decision (not Dept Heads, not the Admin).
-                if (u.Role != "HR" || !mode.StartsWith("hr-")) return "Only HR can make the final decision.";
-                if (r.Status != LeaveStatus.PendingHR) return "This request is no longer waiting for HR.";
-                if (r.UserId == u.Id) return "You can’t decide your own request. Another HR user must.";
+                if (!mode.StartsWith("hr-")) return "Only HR can make the final decision.";
+                var hrError = RequestRules.CheckHrDecision(u.Role, r.Status, r.UserId == u.Id);
+                if (hrError != null) return hrError;
                 string done;
                 if (mode == "hr-approve")
                 {
                     if (r.Kind == "Leave" && r.LeaveTypeId is int tid)
                     {
                         var left = Remaining(owner.Id, tid);
-                        if (left < r.Days) return $"Not enough credits: {owner.Name} has {left:0.#} {Title(r)} days left.";
+                        if (!RequestRules.HasCredits(left, r.Days)) return $"Not enough credits: {owner.Name} has {left:0.#} {Title(r)} days left.";
                         var b = Balances[(owner.Id, tid)];
                         Balances[(owner.Id, tid)] = (b.Total, b.Used + r.Days);
                     }
@@ -954,8 +919,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 foreach (var (tid, total) in totals)
                 {
                     if (!Balances.TryGetValue((userId, tid), out var b)) continue;
-                    if (total < b.Used || total > 365)
-                        return $"{Type(tid)?.Name} must be between {b.Used:0.#} (already used) and 365.";
+                    if (AdminRules.CheckCredits(Type(tid)?.Name ?? "Leave", total, b.Used) is { } creditError) return creditError;
                 }
                 foreach (var (tid, total) in totals)
                     if (Balances.TryGetValue((userId, tid), out var b)) Balances[(userId, tid)] = (total, b.Used);
@@ -988,9 +952,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             lock (Gate)
             {
                 name = (name ?? "").Trim();
-                if (name.Length == 0) return "Enter a name for the leave type.";
-                if (days is null or < 1 or > 365) return "Default yearly credits must be between 1 and 365 days.";
-                if (Types.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return "That leave type already exists.";
+                var error = AdminRules.CheckName(name, Types.Select(t => t.Name), "leave type") ?? AdminRules.CheckDefaultDays(days);
+                if (error != null) return error;
                 var type = new PType(Types.Max(t => t.Id) + 1, name, days.Value);
                 Types.Add(type);
                 foreach (var u in Users) Balances[(u.Id, type.Id)] = (type.Days, 0);

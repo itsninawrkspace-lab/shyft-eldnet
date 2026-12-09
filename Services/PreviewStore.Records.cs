@@ -1,5 +1,6 @@
 using Employee_Leave_and_Overtime_Management_System.Controllers;
 using Employee_Leave_and_Overtime_Management_System.Helpers;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using System.Net.Mail;
 
@@ -156,19 +157,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 var t = Type(id);
                 if (t == null) return "That leave type no longer exists.";
                 name = (name ?? "").Trim();
-                if (name.Length == 0) return "Enter a name for the leave type.";
-                if (name.Length > 100) return "Leave type names can be up to 100 characters.";
-                if (days is null or < 1 or > 365) return "Default yearly credits must be between 1 and 365 days.";
-                if (Types.Any(x => x.Id != id && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return "Another leave type already has that name.";
+                var error = AdminRules.CheckName(name, Types.Where(x => x.Id != id).Select(x => x.Name), "leave type")
+                            ?? AdminRules.CheckDefaultDays(days);
+                if (error != null) return error;
 
                 var moved = 0;
-                if (days.Value != t.Days)
-                    foreach (var u in Users)
-                        if (Balances.TryGetValue((u.Id, id), out var b) && b.Total == t.Days)
-                        {
-                            Balances[(u.Id, id)] = (Math.Max(days.Value, b.Used), b.Used);
-                            if (u.Role != "Admin") moved++;   // the Admin files no leave; don't count them
-                        }
+                foreach (var u in Users)
+                    if (Balances.TryGetValue((u.Id, id), out var b)
+                        && AdminRules.NewTotalAfterDefaultChange(t.Days, days!.Value, b.Total, b.Used) is decimal newTotal)
+                    {
+                        Balances[(u.Id, id)] = (newTotal, b.Used);
+                        if (u.Role != "Admin") moved++;   // the Admin files no leave; don't count them
+                    }
 
                 Types[Types.FindIndex(x => x.Id == id)] = t with { Name = name, Days = days.Value };
                 var what = t.Name == name ? name : $"{t.Name} to {name}";
@@ -183,10 +183,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             {
                 var t = Type(id);
                 if (t == null) return "That leave type no longer exists.";
-                var filed = Requests.Count(r => r.LeaveTypeId == id);
-                if (filed > 0) return $"{t.Name} can’t be deleted: {filed} request(s) use it. It stays for the records.";
-                if (Users.Any(u => Balances.TryGetValue((u.Id, id), out var b) && b.Used > 0))
-                    return $"{t.Name} can’t be deleted: some employees have already used it.";
+                var blocked = AdminRules.CheckDeleteLeaveType(t.Name, Requests.Count(r => r.LeaveTypeId == id),
+                    Users.Any(u => Balances.TryGetValue((u.Id, id), out var b) && b.Used > 0));
+                if (blocked != null) return blocked;
 
                 Types.Remove(t);
                 foreach (var u in Users) Balances.Remove((u.Id, id));
@@ -204,9 +203,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 var d = Dept(id);
                 if (d == null) return "That department no longer exists.";
                 name = (name ?? "").Trim();
-                if (name.Length == 0) return "Enter a department name.";
-                if (name.Length > 100) return "Department names can be up to 100 characters.";
-                if (Depts.Any(x => x.Id != id && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return "Another department already has that name.";
+                if (AdminRules.CheckName(name, Depts.Where(x => x.Id != id).Select(x => x.Name), "department") is { } error) return error;
                 if (d.Name == name) return $"{name} saved.";
                 Depts[Depts.FindIndex(x => x.Id == id)] = d with { Name = name };
                 Log(User(adminId), "account", $"Renamed the {d.Name} department to {name}", null);
@@ -220,9 +217,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             {
                 var d = Dept(id);
                 if (d == null) return "That department no longer exists.";
-                var people = Users.Count(u => u.DeptId == id);
-                if (people > 0)
-                    return $"{d.Name} can’t be deleted: {people} account(s) are still in it. Move them to another department with Change Role on User Accounts first.";
+                if (AdminRules.CheckDeleteDepartment(d.Name, Users.Count(u => u.DeptId == id)) is { } blocked) return blocked;
                 Depts.Remove(d);
                 Log(User(adminId), "account", $"Deleted the {d.Name} department", null);
                 return $"{d.Name} deleted.";

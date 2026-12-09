@@ -7,6 +7,14 @@
     <RootNamespace>Employee_Leave_and_Overtime_Management_System</RootNamespace>
   </PropertyGroup>
 
+  <!-- The test project lives in a subfolder; keep its files out of the web app. -->
+  <ItemGroup>
+    <Compile Remove="Shyft.Tests\**" />
+    <Content Remove="Shyft.Tests\**" />
+    <EmbeddedResource Remove="Shyft.Tests\**" />
+    <None Remove="Shyft.Tests\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <Folder Include="Data\" />
     <Folder Include="Services\" />

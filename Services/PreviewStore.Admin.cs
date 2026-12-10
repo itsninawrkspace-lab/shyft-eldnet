@@ -1,5 +1,6 @@
 using Employee_Leave_and_Overtime_Management_System.Controllers;
 using Employee_Leave_and_Overtime_Management_System.Helpers;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 
 namespace Employee_Leave_and_Overtime_Management_System.Services
@@ -78,9 +79,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         // Returns an error for the form, or "" when the role/department pair is fine.
         private static string CheckRoleAndDept(string role, string? deptId)
         {
-            if (!AssignableRoles.Contains(role)) return "Choose Employee, HR Personnel or System Administrator.";
-            if (role != "Admin" && Dept(deptId) == null) return "Choose a department.";
-            return "";
+            return AdminRules.CheckRoleAndDept(role, Dept(deptId) != null) ?? "";
         }
 
         // ================= User Accounts =================

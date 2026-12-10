@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Employee Leave and Overtime Management System.csproj" />
+  <Project Path="Shyft.Tests/Shyft.Tests.csproj" />
 </Solution>

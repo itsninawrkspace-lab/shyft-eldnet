@@ -9,8 +9,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 {
     // FRONT-END PREVIEW ONLY.
     // Shows the real views filled with the prototype's sample data, so the
-    // design can be built without MySQL. Use "Prototype: switch account" in
-    // the top bar to see each role's dashboard. Works only while
+    // design can be built without MySQL. Log in with a sample account
+    // (docs/sample-accounts.md) to see each role's dashboard. Works only while
     // "FrontEndPreview" is true in appsettings.Development.json.
     [AllowAnonymous]
     public class PreviewController : Controller
@@ -26,7 +26,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // Pages anyone can open without logging in.
-        private static readonly string[] OpenPages = { nameof(Login), nameof(Register), nameof(SwitchUser), nameof(About) };
+        private static readonly string[] OpenPages = { nameof(Login), nameof(Register), nameof(About) };
 
         public override void OnActionExecuting(ActionExecutingContext context)
         {
@@ -120,13 +120,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
         private void UseShell(string activePage) =>
             ViewData["Shell"] = PreviewStore.Shell(CurrentUser, activePage);
-
-        // /Preview/SwitchUser?id=u3
-        public IActionResult SwitchUser(string id)
-        {
-            if (PreviewStore.UserExists(id)) SignInAs(id);
-            return RedirectToAction(nameof(Dashboard));
-        }
 
         // /Preview/Dashboard : the dashboard for the current account's role
         public IActionResult Dashboard()

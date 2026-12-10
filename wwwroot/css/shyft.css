@@ -93,6 +93,17 @@ a:hover { color: var(--charcoal); }
     flex-direction: column;
     gap: 28px;
 }
+/* Keep the sidebar in place while the page scrolls (only when it sits beside
+   the content; on narrow screens it wraps above the page instead). */
+@media (min-width: 800px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+        height: 100vh;
+        overflow-y: auto;
+    }
+}
 .sidebar-logo img { width: 196px; max-width: 100%; display: block; border-radius: 14px; background: #1E1E20; }
 
 .nav-list { display: flex; flex-direction: column; gap: 4px; }
@@ -389,9 +400,6 @@ fieldset.role-picker { border: none; padding: 0; margin: 0; min-width: 0; }
 .nav-link.active .count { background: var(--white); color: var(--charcoal); }
 .count-corner { position: absolute; top: -6px; right: -6px; margin: 0; background: #D93A2B; }
 
-.demo-switch { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
-.demo-switch select { height: 40px; border-radius: 10px; border: 1px dashed #D9B98F; background: #FFF8EE; font: inherit; font-size: 14px; color: var(--charcoal); padding: 0 10px; max-width: 240px; }
-
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .page-head h2 { font-size: 24px; }
 .page-head p { margin-top: 4px; color: var(--text-muted); }
@@ -504,7 +512,6 @@ fieldset.role-picker { border: none; padding: 0; margin: 0; min-width: 0; }
     background: #1E1D1F; border-color: #4A4846; color: var(--charcoal);
 }
 .search { background: #1E1D1F; }
-.demo-switch select { background: #2F2A22; border-color: #7A5A2A; color: var(--charcoal); }
 .modal-backdrop { background: rgba(0, 0, 0, 0.72); }
 .toast { background: var(--charcoal); color: var(--ink); }
 .notif .bullet { background: #4A4846; }

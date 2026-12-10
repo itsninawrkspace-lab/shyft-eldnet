@@ -93,6 +93,18 @@ a:hover { color: var(--charcoal); }
     flex-direction: column;
     gap: 28px;
 }
+/* Keep the sidebar in place while the page scrolls (only when it sits beside
+   the content; on narrow screens it wraps above the page instead).
+   Please keep this block when merging changes to shyft.css. */
+@media (min-width: 800px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+        height: 100vh;
+        overflow-y: auto;
+    }
+}
 .sidebar-logo img { width: 196px; max-width: 100%; display: block; border-radius: 14px; background: #1E1E20; }
 
 .nav-list { display: flex; flex-direction: column; gap: 4px; }

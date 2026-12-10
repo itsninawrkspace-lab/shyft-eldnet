@@ -591,3 +591,19 @@ a.row-link:hover { text-decoration: underline; }
 .public-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 36px; border-bottom: 1px solid var(--border); background: var(--white); }
 .public-logo { height: 40px; width: auto; display: block; }
 .public-main { max-width: 1200px; margin: 0 auto; }
+
+/* ---------- Password show / hide ---------- */
+.password-wrap { position: relative; display: flex; }
+.password-wrap input { flex: 1; min-width: 0; padding-right: 48px; }
+.password-toggle {
+    position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+    width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent;
+    color: var(--text-muted); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.password-toggle:hover { color: var(--charcoal); background: var(--border-soft); }
+.password-toggle:focus-visible { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.password-toggle[aria-pressed="true"] { color: var(--yellow); }
+
+/* ---------- Two fields side by side never spill out of the card ---------- */
+.form-grid-2 > .field { min-width: 0; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; box-sizing: border-box; }

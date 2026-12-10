@@ -277,7 +277,7 @@ a:hover { color: var(--charcoal); }
 .login { display: flex; flex-wrap: wrap; min-height: 100vh; }
 .login-brand {
     flex: 1 1 520px; min-width: 0; position: relative; overflow: hidden;
-    background: #070708; color: var(--white);
+    background: #000 url("../images/login-bg.png") center / cover no-repeat; color: var(--white);
     padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
 }
 .login-brand::after {
@@ -286,7 +286,9 @@ a:hover { color: var(--charcoal); }
 }
 .login-eyebrow { font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #BDB8B2; }
 .login-hero { display: flex; flex-direction: column; gap: 28px; }
-.login-mark { width: 300px; max-width: 70%; height: auto; }
+.login-brand > * { position: relative; z-index: 1; }
+.login-mark { width: 220px; max-width: 60%; height: auto; }
+.login-wordmark-img { width: 340px; max-width: 80%; height: auto; display: block; }
 .login-wordmark { font-family: var(--font-heading); font-weight: 700; font-size: 88px; line-height: 0.95; letter-spacing: -0.03em; }
 .login-wordmark span { color: var(--yellow); }
 .login-tagline { margin-top: 10px; font-size: 30px; color: #F3EEE9; }

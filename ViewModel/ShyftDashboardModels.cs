@@ -17,8 +17,10 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public int UnreadNotifications { get; set; }
         public Dictionary<string, int> MenuCounts { get; set; } = new();
 
-        // Front-end preview only: menu links point to /Preview/... pages.
+        // Front-end preview only: the "switch account" picker.
         public bool Preview { get; set; }
+        public string CurrentUserId { get; set; } = "";
+        public List<(string Id, string Label)> SwitchUsers { get; set; } = new();
 
         public string FirstName => UserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         public string Initials => string.Concat(UserName.Split(' ', StringSplitOptions.RemoveEmptyEntries)

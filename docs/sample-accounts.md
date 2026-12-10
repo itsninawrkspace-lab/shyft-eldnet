@@ -40,4 +40,4 @@ An ID is given once and never changes. If the Admin later makes an Employee a De
 
 Bea Navarro and Leo Castillo have signed up and wait on **User Accounts → Registrations**.
 
-To try another account, sign out and log in again with it.
+After logging in, the "Prototype: switch account" picker in the top bar also jumps between these accounts.

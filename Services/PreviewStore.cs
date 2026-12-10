@@ -317,7 +317,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     ActivePage = activePage,
                     UnreadNotifications = Notifs.Count(n => n.To == u.Id && !n.Read),
                     MenuCounts = counts,
-                    Preview = true
+                    Preview = true,
+                    CurrentUserId = u.Id,
+                    SwitchUsers = Users.Where(x => x.Active).Select(x => (x.Id, $"{x.Name} · {ShyftUi.RoleLabel(x.Role)}")).ToList()
                 };
             }
         }

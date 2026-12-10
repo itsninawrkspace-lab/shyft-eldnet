@@ -91,19 +91,6 @@
                     <h1>@(shell.Role == "Employee" ? "Hello" : ShyftUi.Greeting()), @shell.FirstName</h1>
                     <p class="muted">@DateTime.Today.ToString("dddd, MMMM d, yyyy")</p>
                 </div>
-                @if (preview)
-                {
-                    <form class="demo-switch" method="get" action="/Preview/SwitchUser">
-                        <label for="switch-user">Prototype: switch account</label>
-                        <select id="switch-user" name="id" onchange="this.form.submit()">
-                            @foreach (var (id, text) in shell.SwitchUsers)
-                            {
-                                <option value="@id" selected="@(id == shell.CurrentUserId)">@text</option>
-                            }
-                        </select>
-                        <noscript><button type="submit" class="btn btn-sm btn-outline-plain">Switch</button></noscript>
-                    </form>
-                }
                 <div class="topbar-user">
                     <a class="icon-button" href="@UrlFor("notifications")" aria-label="Notifications, @shell.UnreadNotifications unread">
                         @ShyftIcons.Get("bell")

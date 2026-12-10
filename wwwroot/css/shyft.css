@@ -277,7 +277,7 @@ a:hover { color: var(--charcoal); }
 .login { display: flex; flex-wrap: wrap; min-height: 100vh; }
 .login-brand {
     flex: 1 1 520px; min-width: 0; position: relative; overflow: hidden;
-    background: #070708; color: var(--white);
+    background: #000 url("../images/login-bg.png") center / cover no-repeat; color: var(--white);
     padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
 }
 .login-brand::after {
@@ -286,7 +286,9 @@ a:hover { color: var(--charcoal); }
 }
 .login-eyebrow { font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #BDB8B2; }
 .login-hero { display: flex; flex-direction: column; gap: 28px; }
-.login-mark { width: 300px; max-width: 70%; height: auto; }
+.login-brand > * { position: relative; z-index: 1; }
+.login-mark { width: 220px; max-width: 60%; height: auto; }
+.login-wordmark-img { width: 340px; max-width: 80%; height: auto; display: block; }
 .login-wordmark { font-family: var(--font-heading); font-weight: 700; font-size: 88px; line-height: 0.95; letter-spacing: -0.03em; }
 .login-wordmark span { color: var(--yellow); }
 .login-tagline { margin-top: 10px; font-size: 30px; color: #F3EEE9; }
@@ -386,9 +388,6 @@ fieldset.role-picker { border: none; padding: 0; margin: 0; min-width: 0; }
 .count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--charcoal); color: var(--white); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .nav-link.active .count { background: var(--white); color: var(--charcoal); }
 .count-corner { position: absolute; top: -6px; right: -6px; margin: 0; background: #D93A2B; }
-
-.demo-switch { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
-.demo-switch select { height: 40px; border-radius: 10px; border: 1px dashed #D9B98F; background: #FFF8EE; font: inherit; font-size: 14px; color: var(--charcoal); padding: 0 10px; max-width: 240px; }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .page-head h2 { font-size: 24px; }
@@ -502,7 +501,6 @@ fieldset.role-picker { border: none; padding: 0; margin: 0; min-width: 0; }
     background: #1E1D1F; border-color: #4A4846; color: var(--charcoal);
 }
 .search { background: #1E1D1F; }
-.demo-switch select { background: #2F2A22; border-color: #7A5A2A; color: var(--charcoal); }
 .modal-backdrop { background: rgba(0, 0, 0, 0.72); }
 .toast { background: var(--charcoal); color: var(--ink); }
 .notif .bullet { background: #4A4846; }
@@ -593,3 +591,19 @@ a.row-link:hover { text-decoration: underline; }
 .public-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 36px; border-bottom: 1px solid var(--border); background: var(--white); }
 .public-logo { height: 40px; width: auto; display: block; }
 .public-main { max-width: 1200px; margin: 0 auto; }
+
+/* ---------- Password show / hide ---------- */
+.password-wrap { position: relative; display: flex; }
+.password-wrap input { flex: 1; min-width: 0; padding-right: 48px; }
+.password-toggle {
+    position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+    width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent;
+    color: var(--text-muted); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.password-toggle:hover { color: var(--charcoal); background: var(--border-soft); }
+.password-toggle:focus-visible { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.password-toggle[aria-pressed="true"] { color: var(--yellow); }
+
+/* ---------- Two fields side by side never spill out of the card ---------- */
+.form-grid-2 > .field { min-width: 0; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; box-sizing: border-box; }

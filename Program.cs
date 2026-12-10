@@ -54,46 +54,6 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 var app = builder.Build();
 
-// =============================================
-// MYSQL DATABASE CONNECTION TEST
-// =============================================
-
-app.Logger.LogWarning("========== MYSQL TEST STARTED ==========");
-
-app.Logger.LogWarning(
-    "FRONT END PREVIEW MODE: {PreviewMode}",
-    frontEndPreview);
-
-using (var scope = app.Services.CreateScope())
-{
-    try
-    {
-        var db = scope.ServiceProvider
-            .GetRequiredService<EmploymentLeaveAndOvertimeManagementDbContext>();
-
-        app.Logger.LogWarning("Checking MySQL database connection...");
-
-        bool connected = await db.Database.CanConnectAsync();
-
-        if (connected)
-        {
-            app.Logger.LogWarning(
-                "MYSQL CONNECTION SUCCESSFUL! Database: {DatabaseName}",
-                db.Database.GetDbConnection().Database);
-        }
-        else
-        {
-            app.Logger.LogError("MYSQL CONNECTION FAILED!");
-        }
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(ex, "MYSQL DATABASE ERROR!");
-    }
-}
-
-app.Logger.LogWarning("========== MYSQL TEST FINISHED ==========");
-
 // INITIALIZE SYSTEM ROLES AND FIRST ADMINISTRATOR (skipped in preview mode)
 if (!frontEndPreview)
 using (var scope = app.Services.CreateScope())

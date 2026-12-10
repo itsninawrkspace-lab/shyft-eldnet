@@ -1,5 +1,5 @@
-﻿
-using Employee_Leave_and_Overtime_Management_System.Models;
+﻿using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using Employee_Leave_and_Overtime_Management_System.ViewModels;
 using EmploymentLeaveAndOvertimeManagement.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -36,37 +36,94 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         [HttpGet]
         public async Task<IActionResult> Index()
         {
+            // Load user accounts.
             var users = await _userManager.Users
                 .OrderByDescending(u => u.Id)
                 .ToListAsync();
 
-            var employees = await _dbContext.Employees
-                .Include(e => e.Department)
+            // Load departments and their employee records.
+            var departments = await _dbContext.Departments
+                .Include(d => d.Employees)
+                .ThenInclude(e => e.ApplicationUser)
+                .OrderBy(d => d.DepartmentName)
                 .ToListAsync();
 
-            var totalDepartments = await _dbContext.Departments.CountAsync();
+            // Load recent activity records.
+            var logs = await _dbContext.ActivityLogs
+                .OrderByDescending(a => a.Id)
+                .Take(8)
+                .ToListAsync();
 
-            var departmentsWithoutHead = await _dbContext.Departments
-                .CountAsync(d => !_dbContext.Employees.Any(e =>
-                    e.DepartmentId == d.Id &&
-                    e.Position == "Department Head"));
+            // Find departments without a Department Head.
+            var departmentsWithoutHead = departments
+                .Where(d => !d.Employees.Any(e =>
+                    e.Position == "Department Head"))
+                .Select(d => d.DepartmentName)
+                .ToList();
 
-            var model = new AdminDashboardViewModel
+            // Prepare the dashboard model.
+            var model = new AdminDashModel
             {
                 TotalAccounts = users.Count,
+
                 ActiveAccounts = users.Count(u =>
                     u.IsActive && u.AccountStatus == "Approved"),
-                TotalDepartments = totalDepartments,
+
+                Departments = departments.Count,
+
                 DepartmentsWithoutHead = departmentsWithoutHead,
+
                 PendingRegistrations = users.Count(u =>
                     u.AccountStatus == "Pending"),
 
-                RecentAccounts = new List<AdminRecentAccountViewModel>()
+                Registrations = users
+                    .Where(u => u.AccountStatus == "Pending")
+                    .Take(5)
+                    .Select(u => new RegistrationRowModel
+                    {
+                        Name = (u.FirstName + " " + u.LastName).Trim(),
+                        Email = u.Email ?? "",
+                        Ago = "Awaiting approval"
+                    })
+                    .ToList(),
+
+                DepartmentList = departments.Select(d =>
+                {
+                    var head = d.Employees.FirstOrDefault(e =>
+                        e.Position == "Department Head");
+
+                    return new DeptOverviewModel
+                    {
+                        Name = d.DepartmentName,
+
+                        HeadName = head == null
+                            ? "No department head"
+                            : (head.FirstName + " " + head.LastName).Trim(),
+
+                        Members = d.Employees.Count
+                    };
+                }).ToList(),
+
+                AccountChanges = new List<ActivityModel>(),
+
+                Logs = logs.Select(a => new ActivityModel
+                {
+                    Actor = "System",
+                    RoleLabel = "Activity",
+                    Text = a.Action + ": " + a.Description,
+                    Ago = "Recent activity",
+                    Status = ""
+                }).ToList()
             };
 
-            foreach (var employee in employees
+            // Load recent employee account records.
+            var recentEmployees = await _dbContext.Employees
+                .Include(e => e.ApplicationUser)
                 .OrderByDescending(e => e.Id)
-                .Take(5))
+                .Take(5)
+                .ToListAsync();
+
+            foreach (var employee in recentEmployees)
             {
                 var user = employee.ApplicationUser;
 
@@ -78,18 +135,35 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     role = roles.FirstOrDefault() ?? "Unassigned";
                 }
 
-                model.RecentAccounts.Add(new AdminRecentAccountViewModel
+                model.AccountChanges.Add(new ActivityModel
                 {
-                    FullName = employee.FirstName + " " + employee.LastName,
-                    Email = employee.Email,
-                    Role = role,
-                    Department = employee.Department?.DepartmentName ?? "Not assigned",
-                    Change = "Account created",
+                    Actor = (employee.FirstName + " " +
+                             employee.LastName).Trim(),
+
+                    RoleLabel = role,
+                    Text = "Account created",
+                    Ago = "Recently",
                     Status = user?.AccountStatus ?? "Unknown"
                 });
             }
 
-            return View("Admin", model);
+            // Initialize the Shyft layout.
+            var admin = await _userManager.GetUserAsync(User);
+
+            ViewData["Shell"] = new ShellModel
+            {
+                UserName = admin == null
+                    ? User.Identity?.Name ?? "Administrator"
+                    : (admin.FirstName + " " + admin.LastName).Trim(),
+
+                Role = "Admin",
+                RoleLabel = "System Administrator",
+                ActivePage = "dashboard",
+                Preview = false
+            };
+
+            // Open the actual Shyft Admin dashboard.
+            return View("~/Views/Dashboards/Admin.cshtml", model);
         }
 
         // =====================================================
@@ -155,7 +229,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateAccount(CreateAccountViewModel model)
+        public async Task<IActionResult> CreateAccount(
+            CreateAccountViewModel model)
         {
             var allowedRoles = new[]
             {
@@ -383,7 +458,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Approve(AdminApprovalViewModel model)
+        public async Task<IActionResult> Approve(
+            AdminApprovalViewModel model)
         {
             var user = await _userManager.FindByIdAsync(model.UserId);
 

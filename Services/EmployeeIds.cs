@@ -8,7 +8,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
     // Employee IDs (also used to log in):
     //   Employee            EMP-<6 random digits>   e.g. EMP-396243
     //   Department Head     DMH-<6 random digits>   e.g. DMH-582014
-    //   HR Personnel        HR-0001, HR-0002 ...    (in order)
+    //   HR Personnel        HR-<6 random digits>    e.g. HR-730518
     //   System Administrator ADM-0001, ADM-0002 ... (in order)
     // An Employee who becomes a head keeps the same digits (EMP-396243 -> DMH-396243).
     public static class EmployeeIds
@@ -40,8 +40,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     .ToListAsync())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            // HR and Admin: the next number in order.
-            if (prefix is "HR" or "ADM")
+            // Admin: the next number in order.
+            if (prefix == "ADM")
             {
                 var next = used
                     .Where(n => n.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase))
@@ -58,7 +58,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 return id;
             }
 
-            // Employee and Department Head: 6 random digits.
+            // Employee, Department Head and HR: 6 random digits.
             var digits = Digits(keepDigitsOf);
 
             if (digits != null && !used.Contains($"{prefix}-{digits}"))

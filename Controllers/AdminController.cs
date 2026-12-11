@@ -233,7 +233,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var role = ToShellRole(dbRoles);
 
                 // Older accounts have IDs like "396243": give them the
-                // role's prefix (EMP-396243, DMH-..., HR-0001, ADM-0001).
+                // role's prefix (EMP-396243, DMH-..., HR-..., ADM-0001).
                 if (role.Length > 0)
                 {
                     var dbRole = role == "DeptHead" ? RoleHead : role;
@@ -888,7 +888,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // =====================================================
         // GENERATE EMPLOYEE ID
         // Employee EMP-<6 random digits>, Department Head DMH-<6 random digits>,
-        // HR HR-0001..., Admin ADM-0001... Never repeats an existing ID.
+        // HR HR-<6 random digits>, Admin ADM-0001... Never repeats an existing ID.
         // =====================================================
 
         private async Task<string?> GenerateEmployeeNumber(string role)
@@ -904,7 +904,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (!allowedRoles.Contains(role))
                 return null;
 
-            // EMP-123456, DMH-123456, HR-0001, ADM-0001 (see Services/EmployeeIds.cs).
+            // EMP-123456, DMH-123456, HR-123456, ADM-0001 (see Services/EmployeeIds.cs).
             return await EmployeeIds.NewAsync(_userManager, role);
         }
     }

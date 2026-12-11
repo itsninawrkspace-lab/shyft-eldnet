@@ -4,7 +4,7 @@
     Layout = "_ShyftLayout";
     ViewData["Title"] = "Dashboard";
     var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
-    var requestsUrl = preview ? "/Preview/HrRequests" : "#";
+    var requestsUrl = preview ? "/Preview/HrRequests" : "/HR/Requests";
 }
 
 <section class="section" aria-labelledby="ov">

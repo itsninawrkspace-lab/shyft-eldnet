@@ -33,12 +33,12 @@
     // Pages that exist so far. The rest open a "not built yet" page in the preview.
     string UrlFor(string key) => key switch
     {
-        "dashboard" => preview ? "/Preview/Dashboard" : shell.Role == "Admin" ? "/Admin/Index" : "/Dashboard/Index",
+        "dashboard" => preview ? "/Preview/Dashboard" : shell.Role switch { "Admin" => "/Admin/Index", "HR" => "/HR/Index", _ => "/Dashboard/Index" },
         "my-requests" => preview ? "/Preview/Index" : "/LeaveRequest/Index",
         "profile" => preview ? "/Preview/Profile" : "/Me/Profile",
         "reviews" => preview ? "/Preview/Reviews" : "#",
         "team" => preview ? "/Preview/Team" : "#",
-        "hr-requests" => preview ? "/Preview/HrRequests" : "#",
+        "hr-requests" => preview ? "/Preview/HrRequests" : "/HR/Requests",
         "employees" => preview ? "/Preview/Employees" : "#",
         "leave-types" => preview ? "/Preview/LeaveTypes" : "#",
         "reports" => preview ? "/Preview/Reports" : "#",

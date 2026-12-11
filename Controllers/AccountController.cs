@@ -189,8 +189,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // LOGOUT
         // =========================
 
+        // No anti-forgery check here on purpose: the token in an older open page
+        // (e.g. after logging in as someone else in another tab) no longer
+        // matches, which made Sign Out fail with "HTTP ERROR 400". Signing
+        // someone out is harmless, so it's allowed from any page (GET or POST).
+        [HttpGet]
         [HttpPost]
-        [ValidateAntiForgeryToken]
+        [IgnoreAntiforgeryToken]
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();

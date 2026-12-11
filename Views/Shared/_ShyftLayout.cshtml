@@ -4,9 +4,22 @@
     is the menu key to highlight (dashboard, my-requests, reviews...).
 *@
 @using Employee_Leave_and_Overtime_Management_System.ViewModel
+@inject EmploymentLeaveAndOvertimeManagement.Data.EmploymentLeaveAndOvertimeManagementDbContext ShyftDb
+@inject Microsoft.AspNetCore.Identity.UserManager<Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser> ShyftUsers
 @{
     var shell = ViewData["Shell"] as ShellModel ?? new ShellModel { UserName = User.Identity?.Name ?? "" };
     var preview = shell.Preview;
+
+    // Real pages: the bell's unread count comes from the database on every page.
+    if (!preview && shell.ActivePage != "notifications" && User.Identity?.IsAuthenticated == true)
+    {
+        var me = await ShyftUsers.GetUserAsync(User);
+        if (me != null)
+        {
+            shell.UnreadNotifications = await new Employee_Leave_and_Overtime_Management_System.Services
+                .NotificationCenter(ShyftDb, ShyftUsers).UnreadCount(me);
+        }
+    }
 
     // Same menus as the prototype: (key, label, icon)
     var menu = shell.Role switch
@@ -22,14 +35,14 @@
     {
         "dashboard" => preview ? "/Preview/Dashboard" : shell.Role == "Admin" ? "/Admin/Index" : "/Dashboard/Index",
         "my-requests" => preview ? "/Preview/Index" : "/LeaveRequest/Index",
-        "profile" => preview ? "/Preview/Profile" : "#",
+        "profile" => preview ? "/Preview/Profile" : "/Me/Profile",
         "reviews" => preview ? "/Preview/Reviews" : "#",
         "team" => preview ? "/Preview/Team" : "#",
         "hr-requests" => preview ? "/Preview/HrRequests" : "#",
         "employees" => preview ? "/Preview/Employees" : "#",
         "leave-types" => preview ? "/Preview/LeaveTypes" : "#",
         "reports" => preview ? "/Preview/Reports" : "#",
-        "notifications" => preview ? "/Preview/Notifications" : "#",
+        "notifications" => preview ? "/Preview/Notifications" : "/Me/Notifications",
         "balance" => preview ? "/Preview/Balance" : "#",
         "accounts" => preview ? "/Preview/Accounts" : "/Admin/UserAccounts",
         "departments" => preview ? "/Preview/Departments" : "/Departments/Index",
@@ -76,7 +89,7 @@
                 <a href="@UrlFor("profile")" class="nav-link @(shell.ActivePage == "profile" ? "active" : "")" aria-current="@(shell.ActivePage == "profile" ? "page" : null)">
                     @ShyftIcons.Get("user")<span>My Profile</span>
                 </a>
-                <a href="@(preview ? "/Preview/About" : "#")" class="nav-link @(shell.ActivePage == "about" ? "active" : "")" aria-current="@(shell.ActivePage == "about" ? "page" : null)">
+                <a href="@(preview ? "/Preview/About" : "/Me/About")" class="nav-link @(shell.ActivePage == "about" ? "active" : "")" aria-current="@(shell.ActivePage == "about" ? "page" : null)">
                     @ShyftIcons.Get("alert")<span>About &amp; Contact</span>
                 </a>
                 <form asp-controller="@(preview ? "Preview" : "Account")" asp-action="Logout" method="post">

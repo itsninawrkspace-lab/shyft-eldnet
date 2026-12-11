@@ -2,6 +2,8 @@
 @{
     Layout = "_ShyftLayout";
     ViewData["Title"] = "My Profile";
+    // Preview pages post to /Preview/Profile; the real page to /Me/Profile.
+    var preview = (ViewData["Shell"] as Employee_Leave_and_Overtime_Management_System.ViewModel.ShellModel)?.Preview ?? true;
 }
 
 <div class="page-head">
@@ -44,7 +46,7 @@
 
     <section class="card panel panel-narrow" aria-labelledby="ci">
         <div class="panel-head"><h2 id="ci">Contact Information</h2></div>
-        <form method="post" action="/Preview/Profile" novalidate style="display:flex;flex-direction:column;gap:16px">
+        <form method="post" action="@(preview ? "/Preview/Profile" : "/Me/Profile")" novalidate style="display:flex;flex-direction:column;gap:16px">
             @Html.AntiForgeryToken()
             <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
             <div class="field">

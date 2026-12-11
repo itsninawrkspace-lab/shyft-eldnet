@@ -163,7 +163,7 @@
             Questions about leave credits or a request go to HR.
         </p>
 
-        <form method="post" action="/Preview/About#contact" class="contact-form" novalidate>
+        <form method="post" action="@(Model.PostUrl)#contact" class="contact-form" novalidate>
             @Html.AntiForgeryToken()
             <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
             <div class="form-grid-2">

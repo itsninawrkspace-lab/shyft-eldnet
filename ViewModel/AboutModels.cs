@@ -66,5 +66,8 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public AboutSettings About { get; set; } = new();
         public ContactForm Form { get; set; } = new();
         public bool SignedIn { get; set; }
+
+        // Where the contact form posts (preview default; real page uses /Me/About).
+        public string PostUrl { get; set; } = "/Preview/About";
     }
 }

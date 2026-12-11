@@ -1,0 +1,220 @@
+using Employee_Leave_and_Overtime_Management_System.Helpers;
+using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.Models.Request;
+using Employee_Leave_and_Overtime_Management_System.ViewModel;
+using EmploymentLeaveAndOvertimeManagement.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Employee_Leave_and_Overtime_Management_System.Services
+{
+    // Notifications for the real (database) pages.
+    //
+    // There is no Notifications table: each notification is built from data
+    // that already exists (Activity Log entries and request statuses), so no
+    // new migration is needed. The time a user last opened the Notifications
+    // page is kept in SystemSettings ("notif-read:<user id>"), which is how
+    // "new" / unread is worked out.
+    //
+    // Created with `new NotificationCenter(db, userManager)`, so nothing has
+    // to be registered in Program.cs.
+    public class NotificationCenter
+    {
+        // Activity Log action used for messages sent from the About & Contact page.
+        public const string ContactAction = "Contact Message";
+
+        private readonly EmploymentLeaveAndOvertimeManagementDbContext _db;
+        private readonly UserManager<ApplicationUser> _userManager;
+
+        public NotificationCenter(
+            EmploymentLeaveAndOvertimeManagementDbContext db,
+            UserManager<ApplicationUser> userManager)
+        {
+            _db = db;
+            _userManager = userManager;
+        }
+
+        public record Item(DateTime When, string Text);
+
+        // Role names in the database -> the keys the Shyft pages use.
+        public static string ShellRole(IList<string> roles)
+        {
+            if (roles.Contains("Admin")) return "Admin";
+            if (roles.Contains("HR")) return "HR";
+            if (roles.Contains("DepartmentHead")) return "DeptHead";
+            return "Employee";
+        }
+
+        // The sidebar + top bar for any signed-in user.
+        public async Task<ShellModel> ShellFor(ApplicationUser user, string activePage)
+        {
+            var role = ShellRole(await _userManager.GetRolesAsync(user));
+
+            var department = role == "Admin"
+                ? null
+                : await _db.Employees
+                    .Where(e => e.ApplicationUserId == user.Id && e.Department != null)
+                    .Select(e => e.Department!.DepartmentName)
+                    .FirstOrDefaultAsync();
+
+            return new ShellModel
+            {
+                UserName = (user.FirstName + " " + user.LastName).Trim(),
+                Role = role,
+                RoleLabel = ShyftUi.RoleLabel(role),
+                DeptName = department,
+                ActivePage = activePage,
+                Preview = false,
+                UnreadNotifications = await UnreadCount(user)
+            };
+        }
+
+        public async Task<int> UnreadCount(ApplicationUser user)
+        {
+            var lastRead = await LastRead(user.Id);
+            return (await ItemsFor(user)).Count(i => lastRead == null || i.When > lastRead);
+        }
+
+        // Newest first, at most 50.
+        public async Task<List<Item>> ItemsFor(ApplicationUser user)
+        {
+            var role = ShellRole(await _userManager.GetRolesAsync(user));
+            var since = DateTime.Now.AddDays(-60);
+            var items = new List<Item>();
+
+            // Messages from About & Contact, sent to this role.
+            var to = role == "HR" ? "HR" : role == "Admin" ? "System Administrator" : null;
+
+            if (to != null)
+            {
+                var prefix = "To " + to + ":";
+
+                items.AddRange((await _db.ActivityLogs
+                        .Where(l => l.Action == ContactAction &&
+                                    l.Description.StartsWith(prefix) &&
+                                    l.CreatedAt >= since)
+                        .ToListAsync())
+                    .Select(l => new Item(l.CreatedAt,
+                        "New message " + l.Description.Substring(prefix.Length).Trim())));
+            }
+
+            if (role == "Admin")
+            {
+                // Sign-ups that still need a decision.
+                var pending = await _userManager.Users
+                    .Where(u => u.AccountStatus == "Pending")
+                    .ToListAsync();
+
+                var signUps = await _db.ActivityLogs
+                    .Where(l => l.Action == "New Account Registration" && l.CreatedAt >= since)
+                    .ToListAsync();
+
+                foreach (var u in pending)
+                {
+                    var log = signUps.FirstOrDefault(l => l.PerformedBy == u.Email);
+
+                    items.Add(new Item(log?.CreatedAt ?? since,
+                        $"{u.FirstName} {u.LastName} signed up and is waiting for your approval."));
+                }
+
+                // Departments that still need a head.
+                var added = await _db.ActivityLogs
+                    .Where(l => l.Action == "Department Added" || l.Action == "Head Removed")
+                    .ToListAsync();
+
+                var noHead = await _db.Departments
+                    .Where(d => !d.Employees.Any(e => e.Position == "Department Head"))
+                    .Select(d => d.DepartmentName)
+                    .ToListAsync();
+
+                foreach (var name in noHead)
+                {
+                    var log = added
+                        .Where(l => l.Description.Contains(name))
+                        .OrderByDescending(l => l.CreatedAt)
+                        .FirstOrDefault();
+
+                    items.Add(new Item(log?.CreatedAt ?? since,
+                        $"{name} has no department head yet. Its requests go straight to HR."));
+                }
+            }
+            else
+            {
+                var employee = await _db.Employees
+                    .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id);
+
+                if (employee != null)
+                {
+                    // Decisions on your own requests.
+                    items.AddRange((await _db.LeaveRequests
+                            .Include(r => r.LeaveType)
+                            .Where(r => r.EmployeeId == employee.Id && r.Status != "Pending" && r.DateFiled >= since)
+                            .ToListAsync())
+                        .Select(r => new Item(r.DateFiled,
+                            $"Your {r.LeaveType?.LeaveName ?? "leave"} request ({r.StartDate:MMM d} – {r.EndDate:MMM d}) is {r.Status}.")));
+
+                    items.AddRange((await _db.OvertimeRequests
+                            .Where(r => r.EmployeeId == employee.Id && r.Status != "Pending" && r.DateFiled >= since)
+                            .ToListAsync())
+                        .Select(r => new Item(r.DateFiled,
+                            $"Your overtime request for {r.OvertimeDate:MMM d} is {r.Status}.")));
+
+                    items.AddRange((await _db.UnderTimeRequest
+                            .Where(r => r.EmployeeId == employee.Id && r.Status != "Pending" && r.DateFiled >= since)
+                            .ToListAsync())
+                        .Select(r => new Item(r.DateFiled,
+                            $"Your undertime request for {r.RequestDate:MMM d} is {r.Status}.")));
+
+                    // Requests waiting for you to review.
+                    if (role == "DeptHead" || role == "HR")
+                    {
+                        IQueryable<LeaveRequest> leave = _db.LeaveRequests.Include(r => r.Employee).Include(r => r.LeaveType)
+                            .Where(r => r.Status == "Pending" && r.EmployeeId != employee.Id && r.DateFiled >= since);
+
+                        if (role == "DeptHead")
+                            leave = leave.Where(r => r.Employee!.DepartmentId == employee.DepartmentId);
+
+                        items.AddRange((await leave.ToListAsync())
+                            .Select(r => new Item(r.DateFiled,
+                                $"{r.Employee?.FirstName} {r.Employee?.LastName} filed a {r.LeaveType?.LeaveName ?? "leave"} request ({r.StartDate:MMM d} – {r.EndDate:MMM d}).")));
+                    }
+                }
+            }
+
+            return items
+                .OrderByDescending(i => i.When)
+                .Take(50)
+                .ToList();
+        }
+
+        public async Task<DateTime?> LastRead(string userId)
+        {
+            var key = "notif-read:" + userId;
+
+            var value = await _db.SystemSettings
+                .Where(s => s.SettingKey == key)
+                .Select(s => s.SettingValue)
+                .FirstOrDefaultAsync();
+
+            return DateTime.TryParse(value, null,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var when)
+                ? when
+                : null;
+        }
+
+        public async Task MarkAllRead(string userId)
+        {
+            var key = "notif-read:" + userId;
+            var setting = await _db.SystemSettings.FirstOrDefaultAsync(s => s.SettingKey == key);
+
+            if (setting == null)
+            {
+                setting = new SystemSetting { SettingKey = key };
+                _db.SystemSettings.Add(setting);
+            }
+
+            setting.SettingValue = DateTime.Now.ToString("o");
+            await _db.SaveChangesAsync();
+        }
+    }
+}

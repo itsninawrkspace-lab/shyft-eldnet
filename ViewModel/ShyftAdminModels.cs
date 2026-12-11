@@ -25,6 +25,12 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         // Create Account form; shown again with errors when it fails.
         public CreateAccountForm Form { get; set; } = new();
         public bool ShowCreateForm { get; set; }
+
+        // Where the page's forms post. The preview keeps the defaults;
+        // the real (database) pages set /Admin and /Admin/UserAccounts.
+        public string BaseUrl { get; set; } = "/Preview";
+        public string ListUrl { get; set; } = "/Preview/Accounts";
+        public string DepartmentsUrl { get; set; } = "/Preview/Departments";
     }
 
     public class AccountRowModel
@@ -51,6 +57,9 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
     public class RegistrationRowModel
     {
         public int Id { get; set; }
+        // Real accounts use the Identity user id (a string) instead of Id.
+        public string? UserId { get; set; }
+        public string Key => UserId ?? Id.ToString();
         public string Name { get; set; } = "";
         public string Email { get; set; } = "";
         public string Ago { get; set; } = "";
@@ -92,6 +101,10 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public List<DeptRowModel> Departments { get; set; } = new();
         public string? NewName { get; set; }
         public string? Error { get; set; }
+
+        // Where the page's forms post (preview defaults; real pages use /Departments).
+        public string BaseUrl { get; set; } = "/Preview";
+        public string AccountsUrl { get; set; } = "/Preview/Accounts";
     }
 
     public class DeptRowModel

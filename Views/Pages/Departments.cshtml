@@ -15,6 +15,10 @@
 {
     <div class="notice notice-error" role="alert">@err</div>
 }
+@if (TempData["Notice"] is string notice)
+{
+    <div class="notice" role="status">@notice</div>
+}
 
 <section class="card panel">
     <div class="table-wrap">
@@ -65,7 +69,7 @@
 
 <section class="card panel">
     <h3 class="subhead" style="margin:0">Add a department</h3>
-    <form class="form-inline" method="post" action="/Preview/AddDepartment" novalidate>
+    <form class="form-inline" method="post" action="@Model.BaseUrl/AddDepartment" novalidate>
         @Html.AntiForgeryToken()
         <div class="field">
             <label for="dept-name">Department name</label>
@@ -80,7 +84,7 @@
 {
     @* ---------- Rename ---------- *@
     <div class="modal-backdrop" id="rename-@d.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rn-@d.Id" method="post" action="/Preview/RenameDepartment/@d.Id" novalidate>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rn-@d.Id" method="post" action="@Model.BaseUrl/RenameDepartment/@d.Id" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
@@ -102,7 +106,7 @@
 
     @* ---------- Delete (only an empty department) ---------- *@
     <div class="modal-backdrop" id="del-dept-@d.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dd-@d.Id" method="post" action="/Preview/DeleteDepartment/@d.Id">
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dd-@d.Id" method="post" action="@Model.BaseUrl/DeleteDepartment/@d.Id">
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
@@ -124,7 +128,7 @@
             else
             {
                 <p class="notice notice-error">
-                    @d.Name still has @d.AllMembers account(s), counting inactive ones. Move them to another department with <a href="/Preview/Accounts">Change Role</a> on User Accounts first, so nobody is left without a department.
+                    @d.Name still has @d.AllMembers account(s), counting inactive ones. Move them to another department with <a href="@Model.AccountsUrl">Change Role</a> on User Accounts first, so nobody is left without a department.
                 </p>
                 <div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Close</button></div>
             }
@@ -132,7 +136,7 @@
     </div>
 
     <div class="modal-backdrop" id="head-@d.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="hd-@d.Id" method="post" action="/Preview/AssignHead/@d.Id" novalidate>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="hd-@d.Id" method="post" action="@Model.BaseUrl/AssignHead/@d.Id" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
@@ -170,7 +174,7 @@
     @if (d.HeadId != null)
     {
         <div class="modal-backdrop" id="remove-@d.Id" data-backdrop hidden>
-            <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rm-@d.Id" method="post" action="/Preview/RemoveHead/@d.Id">
+            <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rm-@d.Id" method="post" action="@Model.BaseUrl/RemoveHead/@d.Id">
                 @Html.AntiForgeryToken()
                 <div class="modal-head">
                     <div>

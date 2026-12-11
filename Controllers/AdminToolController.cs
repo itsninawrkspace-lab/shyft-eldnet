@@ -1,5 +1,7 @@
 ﻿
+using Employee_Leave_and_Overtime_Management_System.Helpers;
 using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using Employee_Leave_and_Overtime_Management_System.ViewModels;
 using EmploymentLeaveAndOvertimeManagement.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -77,16 +79,88 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             return View("Roles", model);
         }
 
-        // ACTIVITY LOGS
+        // ACTIVITY LOGS (new dark design, real database)
+        // URL: /AdminTools/ActivityLogs?tab=All|Requests|Accounts
+        // Uses the same page as the preview: Views/Pages/ActivityLog.cshtml
         [HttpGet]
-        public async Task<IActionResult> ActivityLogs()
+        public async Task<IActionResult> ActivityLogs(
+            string? tab,
+            [FromServices] UserManager<ApplicationUser> userManager)
         {
             var logs = await _context.ActivityLogs
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
-            return View("ActivityLogs", logs);
+            var groups = new (string Label, string? Kind)[]
+            {
+                ("All", null), ("Requests", "Request"), ("Accounts", "Account")
+            };
+
+            tab = groups.Any(g => g.Label == tab) ? tab! : "All";
+            var kind = groups.First(g => g.Label == tab).Kind;
+
+            var model = new LogsPageModel
+            {
+                Tabs = groups.Select(g => new TabModel
+                {
+                    Label = g.Label,
+                    Selected = g.Label == tab,
+                    Url = "/AdminTools/ActivityLogs?tab=" + g.Label
+                }).ToList(),
+
+                Rows = logs
+                    .Select(l => new LogRowModel
+                    {
+                        When = l.CreatedAt.ToString("MMM d, yyyy · h:mm tt"),
+                        Ago = ShyftUi.Ago(l.CreatedAt),
+                        Actor = l.PerformedBy,
+                        RoleLabel = l.Action == "New Account Registration"
+                            ? "New sign-up"
+                            : KindOf(l.Action) == "Account" ? "System Administrator" : "",
+                        Text = l.Description,
+                        Status = StatusOf(l.Action),
+                        Kind = KindOf(l.Action)
+                    })
+                    .Where(r => kind == null || r.Kind == kind)
+                    .ToList()
+            };
+
+            var admin = await userManager.GetUserAsync(User);
+
+            ViewData["Shell"] = new ShellModel
+            {
+                UserName = admin == null
+                    ? User.Identity?.Name ?? "Administrator"
+                    : (admin.FirstName + " " + admin.LastName).Trim(),
+                Role = "Admin",
+                RoleLabel = "System Administrator",
+                ActivePage = "logs",
+                Preview = false
+            };
+
+            return View("~/Views/Pages/ActivityLog.cshtml", model);
         }
+
+        // Account and department changes are "Account"; leave/overtime decisions are "Request".
+        private static string KindOf(string action)
+        {
+            string[] accountWords = { "Account", "Registration", "Role", "Department", "Head", "Setting" };
+            return accountWords.Any(w => action.Contains(w, StringComparison.OrdinalIgnoreCase))
+                ? "Account"
+                : "Request";
+        }
+
+        // The badge shown next to an entry.
+        private static string? StatusOf(string action) => action switch
+        {
+            "Account Created" or "Account Activated" or "Registration Approved"
+                or "Role Changed" or "Head Assigned" => "Active",
+            "Account Deactivated" => "Inactive",
+            "Registration Declined" => "Rejected",
+            "New Account Registration" => "Pending",
+            "Department Added" or "Head Removed" => "Needs head",
+            _ => null
+        };
 
         // SYSTEM SETTINGS - DISPLAY
         [HttpGet]

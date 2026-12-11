@@ -1,4 +1,6 @@
-﻿using Employee_Leave_and_Overtime_Management_System.Models;
+﻿using Employee_Leave_and_Overtime_Management_System.Helpers;
+using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using Employee_Leave_and_Overtime_Management_System.ViewModels;
 using EmploymentLeaveAndOvertimeManagement.Data;
@@ -167,210 +169,254 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // =====================================================
-        // USER ACCOUNTS
-        // URL: /Admin/UserAccounts
+        // USER ACCOUNTS (new dark design, real database)
+        // URL: /Admin/UserAccounts?tab=All|Active|Inactive|Registrations&q=...
+        // Uses the same page as the preview: Views/Pages/Accounts.cshtml
         // =====================================================
 
+        // Role names stored in the database (AspNetRoles).
+        private const string RoleAdmin = "Admin";
+        private const string RoleHr = "HR";
+        private const string RoleHead = "DepartmentHead";
+        private const string RoleEmployee = "Employee";
+        private const string HeadPosition = "Department Head";
+
         [HttpGet]
-        public async Task<IActionResult> UserAccounts()
+        public async Task<IActionResult> UserAccounts(
+            string? tab, string? q, bool create = false)
         {
+            var model = await BuildAccountsPage(tab, q);
+            model.ShowCreateForm = create;
+
+            await UseAdminShell("accounts");
+            return View("~/Views/Pages/Accounts.cshtml", model);
+        }
+
+        // Fills the User Accounts page from the database.
+        private async Task<AccountsPageModel> BuildAccountsPage(
+            string? tab, string? q)
+        {
+            var me = _userManager.GetUserId(User);
+            var query = (q ?? "").Trim();
+
             var users = await _userManager.Users
-                .OrderBy(u => u.LastName)
-                .ThenBy(u => u.FirstName)
+                .OrderBy(u => u.FirstName)
+                .ThenBy(u => u.LastName)
                 .ToListAsync();
 
-            var employeeRecords = await _dbContext.Employees
+            var employees = await _dbContext.Employees
                 .Include(e => e.Department)
+                .Where(e => e.ApplicationUserId != null)
                 .ToListAsync();
 
-            var model = new List<UserAccountViewModel>();
+            var departments = await _dbContext.Departments
+                .OrderBy(d => d.DepartmentName)
+                .Select(d => new OptionModel
+                {
+                    Value = d.Id.ToString(),
+                    Text = d.DepartmentName
+                })
+                .ToListAsync();
 
-            foreach (var user in users)
+            // Sign-ups waiting for approval are shown on their own tab.
+            var pending = users
+                .Where(u => u.AccountStatus == "Pending")
+                .ToList();
+
+            var accounts = new List<AccountRowModel>();
+
+            foreach (var user in users.Where(u => u.AccountStatus != "Pending"))
             {
-                var roles = await _userManager.GetRolesAsync(user);
-
-                var employee = employeeRecords.FirstOrDefault(e =>
+                var role = ToShellRole(await _userManager.GetRolesAsync(user));
+                var employee = employees.FirstOrDefault(e =>
                     e.ApplicationUserId == user.Id);
 
-                model.Add(new UserAccountViewModel
+                accounts.Add(new AccountRowModel
                 {
                     Id = user.Id,
-                    EmployeeNumber = user.EmployeeNumber ?? "Not assigned",
-                    FullName = (user.FirstName + " " + user.LastName).Trim(),
+                    EmployeeId = user.EmployeeNumber ?? "—",
+                    Name = FullName(user),
                     Email = user.Email ?? "",
-                    Role = roles.FirstOrDefault() ?? "Unassigned",
-                    Department = employee?.Department?.DepartmentName ?? "Not assigned",
-                    AccountStatus = user.AccountStatus,
-                    IsActive = user.IsActive
+                    Role = role,
+                    RoleLabel = role.Length == 0
+                        ? "No role yet"
+                        : ShyftUi.RoleLabel(role),
+                    DeptId = role == RoleAdmin
+                        ? null
+                        : employee?.DepartmentId.ToString(),
+                    Department = role == RoleAdmin
+                        ? "—"
+                        : employee?.Department?.DepartmentName ?? "—",
+                    Position = employee?.Position ?? "",
+                    Active = user.IsActive,
+                    IsMe = user.Id == me,
+                    IsHead = role == "DeptHead",
+                    Phone = employee?.PhoneNumber ?? user.PhoneNumber,
+                    Hired = employee?.HireDate
                 });
             }
 
-            return View("UserAccounts", model);
+            bool Match(AccountRowModel a) => query.Length == 0 ||
+                a.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                a.EmployeeId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                a.Email.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+            var groups = new (string Label, Func<AccountRowModel, bool> Filter)[]
+            {
+                ("All", _ => true),
+                ("Active", a => a.Active),
+                ("Inactive", a => !a.Active)
+            };
+
+            tab = tab == "Registrations" || groups.Any(g => g.Label == tab)
+                ? tab!
+                : "All";
+
+            string TabUrl(string t) => "/Admin/UserAccounts?tab=" + t +
+                (query.Length > 0 ? "&q=" + Uri.EscapeDataString(query) : "");
+
+            var model = new AccountsPageModel
+            {
+                Tab = tab,
+                Query = query,
+                Departments = departments,
+                BaseUrl = "/Admin",
+                ListUrl = "/Admin/UserAccounts",
+                DepartmentsUrl = "/Departments",
+                Tabs = groups.Select(g => new TabModel
+                {
+                    Label = g.Label,
+                    Selected = g.Label == tab,
+                    Url = TabUrl(g.Label)
+                }).ToList(),
+                Registrations = pending.Select(u => new RegistrationRowModel
+                {
+                    UserId = u.Id,
+                    Name = FullName(u),
+                    Email = u.Email ?? "",
+                    Ago = "Recently"
+                }).ToList()
+            };
+
+            model.Tabs.Add(new TabModel
+            {
+                Label = "Registrations",
+                Count = pending.Count,
+                Selected = tab == "Registrations",
+                Url = TabUrl("Registrations")
+            });
+
+            var filter = groups.FirstOrDefault(g => g.Label == tab).Filter
+                ?? (_ => false);
+
+            model.Accounts = accounts.Where(a => filter(a) && Match(a)).ToList();
+
+            return model;
         }
 
         // =====================================================
-        // CREATE ACCOUNT - GET
-        // URL: /Admin/CreateAccount
+        // CREATE ACCOUNT
+        // GET  /Admin/CreateAccount  -> opens the form on User Accounts
+        // POST /Admin/CreateAccount  -> the form in the Create Account window
         // =====================================================
 
         [HttpGet]
-        public async Task<IActionResult> CreateAccount()
+        public IActionResult CreateAccount()
         {
-            var model = new CreateAccountViewModel();
-
-            await LoadCreateAccountDepartments(model);
-
-            return View("CreateAccount", model);
+            return Redirect("/Admin/UserAccounts?create=true");
         }
-
-        // =====================================================
-        // CREATE ACCOUNT - POST
-        // =====================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateAccount(
-            CreateAccountViewModel model)
+            [Bind(Prefix = "Form")] CreateAccountForm form)
         {
-            var allowedRoles = new[]
+            if (ModelState.IsValid)
             {
-                "Employee",
-                "DepartmentHead",
-                "HR"
-            };
+                var error = await CreateAccountInDatabase(form);
 
-            if (!allowedRoles.Contains(model.SelectedRole))
-            {
-                ModelState.AddModelError(
-                    nameof(model.SelectedRole),
-                    "Please select a valid role.");
-            }
-
-            var departmentExists = model.DepartmentId.HasValue &&
-                await _dbContext.Departments.AnyAsync(d =>
-                    d.Id == model.DepartmentId.Value);
-
-            if (!departmentExists)
-            {
-                ModelState.AddModelError(
-                    nameof(model.DepartmentId),
-                    "Please select a valid department.");
-            }
-
-            if (model.SelectedRole == "DepartmentHead" &&
-                departmentExists)
-            {
-                var departmentAlreadyHasHead =
-                    await _dbContext.Employees.AnyAsync(e =>
-                        e.DepartmentId == model.DepartmentId!.Value &&
-                        e.Position == "Department Head");
-
-                if (departmentAlreadyHasHead)
+                if (error == null)
                 {
-                    ModelState.AddModelError(
-                        nameof(model.DepartmentId),
-                        "This department already has a Department Head.");
+                    return Redirect("/Admin/UserAccounts");
                 }
+
+                ModelState.AddModelError(string.Empty, error);
             }
 
-            if (!await _roleManager.RoleExistsAsync(model.SelectedRole))
-            {
-                ModelState.AddModelError(
-                    nameof(model.SelectedRole),
-                    "The selected role does not exist.");
-            }
+            // Show the list again with the form open and its errors.
+            var model = await BuildAccountsPage(null, null);
+            model.Form = form;
+            model.ShowCreateForm = true;
 
-            if (!ModelState.IsValid)
-            {
-                await LoadCreateAccountDepartments(model);
-                return View("CreateAccount", model);
-            }
+            await UseAdminShell("accounts");
+            return View("~/Views/Pages/Accounts.cshtml", model);
+        }
 
-            var email = model.Email.Trim();
+        // Returns an error message, or null when the account was created.
+        private async Task<string?> CreateAccountInDatabase(
+            CreateAccountForm form)
+        {
+            var department = await FindDepartment(form.DeptId);
 
-            var existingUser = await _userManager.FindByEmailAsync(email);
+            var ruleError = AdminRules.CheckRoleAndDept(
+                form.Role, department != null);
 
-            if (existingUser != null)
-            {
-                ModelState.AddModelError(
-                    nameof(model.Email),
-                    "An account with this email already exists.");
+            if (ruleError != null)
+                return ruleError;
 
-                await LoadCreateAccountDepartments(model);
-                return View("CreateAccount", model);
-            }
+            var email = form.Email.Trim();
 
-            var employeeNumber =
-                await GenerateEmployeeNumber(model.SelectedRole);
+            if (await _userManager.FindByEmailAsync(email) != null)
+                return "An account with this email already exists.";
+
+            var employeeNumber = await GenerateEmployeeNumber(form.Role);
 
             if (employeeNumber == null)
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Unable to generate an Employee ID. Please try again.");
+                return "Unable to give an Employee ID. Please try again.";
 
-                await LoadCreateAccountDepartments(model);
-                return View("CreateAccount", model);
-            }
+            var password = TemporaryPassword();
 
             var user = new ApplicationUser
             {
                 UserName = email,
                 Email = email,
-                FirstName = model.FirstName.Trim(),
-                LastName = model.LastName.Trim(),
+                FirstName = form.FirstName.Trim(),
+                LastName = form.LastName.Trim(),
                 EmployeeNumber = employeeNumber,
                 IsActive = true,
-                AccountStatus = "Approved",
-                EmailConfirmed = false
+                AccountStatus = "Approved"
             };
 
-            var createResult = await _userManager.CreateAsync(
-                user, model.Password);
+            var created = await _userManager.CreateAsync(user, password);
 
-            if (!createResult.Succeeded)
-            {
-                foreach (var error in createResult.Errors)
-                {
-                    ModelState.AddModelError(
-                        string.Empty, error.Description);
-                }
+            if (!created.Succeeded)
+                return string.Join(" ", created.Errors.Select(e => e.Description));
 
-                await LoadCreateAccountDepartments(model);
-                return View("CreateAccount", model);
-            }
-
-            var roleResult = await _userManager.AddToRoleAsync(
-                user, model.SelectedRole);
+            var roleResult = await _userManager.AddToRoleAsync(user, form.Role);
 
             if (!roleResult.Succeeded)
             {
                 await _userManager.DeleteAsync(user);
-
-                foreach (var error in roleResult.Errors)
-                {
-                    ModelState.AddModelError(
-                        string.Empty, error.Description);
-                }
-
-                await LoadCreateAccountDepartments(model);
-                return View("CreateAccount", model);
+                return string.Join(" ", roleResult.Errors.Select(e => e.Description));
             }
 
-            var employee = new Employee
+            // Everyone except the System Administrator belongs to a department.
+            if (department != null && form.Role != RoleAdmin)
             {
-                ApplicationUserId = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                Email = email,
-                Position = model.SelectedRole == "DepartmentHead"
-                    ? "Department Head"
-                    : model.SelectedRole,
-                HireDate = DateTime.Today,
-                DepartmentId = model.DepartmentId!.Value
-            };
+                _dbContext.Employees.Add(new Employee
+                {
+                    ApplicationUserId = user.Id,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName,
+                    Email = email,
+                    Position = form.Position.Trim(),
+                    HireDate = DateTime.Today,
+                    DepartmentId = department.Id
+                });
+            }
 
-            _dbContext.Employees.Add(employee);
+            await AddLog("Account Created",
+                $"Created {RoleText(form.Role)} account for {FullName(user)} ({employeeNumber})");
 
             try
             {
@@ -378,277 +424,422 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             }
             catch
             {
-                await _userManager.RemoveFromRoleAsync(
-                    user, model.SelectedRole);
-
                 await _userManager.DeleteAsync(user);
-
-                ModelState.AddModelError(
-                    string.Empty,
-                    "The employee record could not be saved. The account creation was cancelled.");
-
-                await LoadCreateAccountDepartments(model);
-                return View("CreateAccount", model);
+                return "The employee record could not be saved, so the account was not created.";
             }
 
-            TempData["SuccessMessage"] =
-                $"Account created successfully. Employee ID: {employeeNumber}";
+            // Not a toast: the admin needs time to copy the password.
+            TempData["Notice"] =
+                $"Account created for {FullName(user)}. Employee ID: {employeeNumber}. " +
+                $"Temporary password: {password} (give this to them so they can log in).";
 
-            return RedirectToAction(nameof(UserAccounts));
+            return null;
         }
 
         // =====================================================
-        // PENDING REGISTRATIONS
-        // URL: /Admin/PendingRegistrations
-        // =====================================================
-
-        [HttpGet]
-        public async Task<IActionResult> PendingRegistrations()
-        {
-            var users = await _userManager.Users
-                .Where(u => u.AccountStatus == "Pending")
-                .OrderBy(u => u.FirstName)
-                .ToListAsync();
-
-            var model = users.Select(user => new PendingUserViewModel
-            {
-                Id = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                Email = user.Email ?? "",
-                AccountStatus = user.AccountStatus
-            }).ToList();
-
-            return View("PendingRegistrations", model);
-        }
-
-        // =====================================================
-        // APPROVE REGISTRATION - GET
-        // URL: /Admin/Approve/{id}
-        // =====================================================
-
-        [HttpGet]
-        public async Task<IActionResult> Approve(string id)
-        {
-            if (string.IsNullOrWhiteSpace(id))
-                return NotFound();
-
-            var user = await _userManager.FindByIdAsync(id);
-
-            if (user == null || user.AccountStatus != "Pending")
-                return NotFound();
-
-            var model = new AdminApprovalViewModel
-            {
-                UserId = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                Email = user.Email ?? "",
-                SelectedRole = "Employee"
-            };
-
-            await LoadApprovalDepartments(model);
-
-            return View("Approve", model);
-        }
-
-        // =====================================================
-        // APPROVE REGISTRATION - POST
+        // ACTIVATE / DEACTIVATE
+        // POST /Admin/AccountActive/{id}?active=true|false
         // =====================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Approve(
-            AdminApprovalViewModel model)
+        public async Task<IActionResult> AccountActive(
+            string id, bool active, string? back)
         {
-            var user = await _userManager.FindByIdAsync(model.UserId);
+            var user = await _userManager.FindByIdAsync(id);
 
-            if (user == null || user.AccountStatus != "Pending")
-                return NotFound();
+            if (user == null)
+                return BackWith("That account no longer exists.", false, back);
 
-            var allowedRoles = new[]
+            if (user.Id == _userManager.GetUserId(User))
+                return BackWith("You can’t deactivate your own account.", false, back);
+
+            if (user.IsActive == active)
+                return BackWith($"{FullName(user)} is already {(active ? "active" : "inactive")}.", false, back);
+
+            var roles = await _userManager.GetRolesAsync(user);
+
+            if (!active && roles.Contains(RoleAdmin) &&
+                (await _userManager.GetUsersInRoleAsync(RoleAdmin)).Count(u => u.IsActive) <= 1)
             {
-                "Employee",
-                "DepartmentHead",
-                "HR"
-            };
-
-            if (!allowedRoles.Contains(model.SelectedRole))
-            {
-                ModelState.AddModelError(
-                    nameof(model.SelectedRole),
-                    "Please select a valid role.");
+                return BackWith("The system needs at least one active System Administrator.", false, back);
             }
 
-            var departmentExists = model.DepartmentId.HasValue &&
-                await _dbContext.Departments.AnyAsync(d =>
-                    d.Id == model.DepartmentId.Value);
+            // A deactivated head stops being head, so the department's requests go to HR.
+            if (!active && roles.Contains(RoleHead))
+                await MakeRegularEmployee(user);
 
-            if (!departmentExists)
+            user.IsActive = active;
+            await _userManager.UpdateAsync(user);
+
+            await AddLog(active ? "Account Activated" : "Account Deactivated",
+                $"{(active ? "Activated" : "Deactivated")} {FullName(user)}");
+            await _dbContext.SaveChangesAsync();
+
+            return BackWith($"{FullName(user)} is now {(active ? "active" : "inactive")}.", true, back);
+        }
+
+        // =====================================================
+        // CHANGE ROLE (Employee, HR or System Administrator)
+        // POST /Admin/AccountRole/{id}
+        // Department Heads are assigned on the Departments page.
+        // =====================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AccountRole(
+            string id, string role, string? deptId, string? back)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null)
+                return BackWith("That account no longer exists.", false, back);
+
+            if (user.Id == _userManager.GetUserId(User))
+                return BackWith("You can’t change your own role.", false, back);
+
+            var oldRoles = await _userManager.GetRolesAsync(user);
+
+            if (oldRoles.Contains(RoleHead))
+                return BackWith($"{FullName(user)} is a department head. Remove them as head on the Departments page first.", false, back);
+
+            var department = await FindDepartment(deptId);
+            var ruleError = AdminRules.CheckRoleAndDept(role, department != null);
+
+            if (ruleError != null)
+                return BackWith(ruleError, false, back);
+
+            if (oldRoles.Contains(RoleAdmin) && role != RoleAdmin &&
+                (await _userManager.GetUsersInRoleAsync(RoleAdmin)).Count <= 1)
             {
-                ModelState.AddModelError(
-                    nameof(model.DepartmentId),
-                    "Please select a valid department.");
+                return BackWith("The system needs at least one System Administrator.", false, back);
             }
 
-            if (model.SelectedRole == "DepartmentHead" &&
-                departmentExists)
-            {
-                var departmentAlreadyHasHead =
-                    await _dbContext.Employees.AnyAsync(e =>
-                        e.DepartmentId == model.DepartmentId!.Value &&
-                        e.Position == "Department Head");
+            if (oldRoles.Count > 0)
+                await _userManager.RemoveFromRolesAsync(user, oldRoles);
 
-                if (departmentAlreadyHasHead)
+            var added = await _userManager.AddToRoleAsync(user, role);
+
+            if (!added.Succeeded)
+            {
+                // Put the old roles back so the account isn't left without one.
+                await _userManager.AddToRolesAsync(user, oldRoles);
+                return BackWith(string.Join(" ", added.Errors.Select(e => e.Description)), false, back);
+            }
+
+            // Move them to the chosen department (an Admin keeps any old record for history).
+            if (department != null && role != RoleAdmin)
+            {
+                var employee = await _dbContext.Employees
+                    .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id);
+
+                if (employee == null)
                 {
-                    ModelState.AddModelError(
-                        nameof(model.DepartmentId),
-                        "This department already has a Department Head.");
+                    _dbContext.Employees.Add(new Employee
+                    {
+                        ApplicationUserId = user.Id,
+                        FirstName = user.FirstName,
+                        LastName = user.LastName,
+                        Email = user.Email ?? "",
+                        Position = RoleText(role),
+                        HireDate = DateTime.Today,
+                        DepartmentId = department.Id
+                    });
+                }
+                else
+                {
+                    employee.DepartmentId = department.Id;
                 }
             }
 
-            if (!await _roleManager.RoleExistsAsync(model.SelectedRole))
+            await AddLog("Role Changed",
+                $"Changed {FullName(user)}'s role to {RoleText(role)}");
+            await _dbContext.SaveChangesAsync();
+
+            return BackWith($"{FullName(user)} is now {RoleText(role)}.", true, back);
+        }
+
+        // =====================================================
+        // EDIT DETAILS
+        // POST /Admin/EditAccount/{id}
+        // =====================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditAccount(
+            string id, string? name, string? email, string? phone,
+            string? position, DateTime? hired, string? back)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null)
+                return BackWith("That account no longer exists.", false, back);
+
+            name = (name ?? "").Trim();
+            email = (email ?? "").Trim();
+
+            if (name.Length == 0)
+                return BackWith("Enter the full name.", false, back);
+
+            if (email.Length == 0 || !new System.ComponentModel.DataAnnotations
+                    .EmailAddressAttribute().IsValid(email))
+                return BackWith("Enter a valid email address.", false, back);
+
+            if (hired > DateTime.Today)
+                return BackWith("The hire date can’t be in the future.", false, back);
+
+            var other = await _userManager.FindByEmailAsync(email);
+
+            if (other != null && other.Id != user.Id)
+                return BackWith("Another account already uses that email.", false, back);
+
+            // "Juan Dela Cruz" -> first "Juan Dela", last "Cruz".
+            var lastSpace = name.LastIndexOf(' ');
+            user.FirstName = lastSpace > 0 ? name[..lastSpace].Trim() : name;
+            user.LastName = lastSpace > 0 ? name[(lastSpace + 1)..].Trim() : "";
+            user.PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+
+            if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
             {
-                ModelState.AddModelError(
-                    nameof(model.SelectedRole),
-                    "The selected role does not exist.");
+                await _userManager.SetEmailAsync(user, email);
+                await _userManager.SetUserNameAsync(user, email);
             }
 
-            if (!ModelState.IsValid)
+            var result = await _userManager.UpdateAsync(user);
+
+            if (!result.Succeeded)
+                return BackWith(string.Join(" ", result.Errors.Select(e => e.Description)), false, back);
+
+            var employee = await _dbContext.Employees
+                .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id);
+
+            if (employee != null)
             {
-                await LoadApprovalDepartments(model);
-                return View("Approve", model);
+                employee.FirstName = user.FirstName;
+                employee.LastName = user.LastName;
+                employee.Email = email;
+                employee.PhoneNumber = user.PhoneNumber;
+
+                // A head keeps "Department Head" as the position (the dashboard reads it).
+                if (employee.Position != HeadPosition && !string.IsNullOrWhiteSpace(position))
+                    employee.Position = position.Trim();
+
+                if (hired.HasValue)
+                    employee.HireDate = hired.Value;
             }
 
-            var employeeNumber =
-                await GenerateEmployeeNumber(model.SelectedRole);
+            await AddLog("Account Updated", $"Edited {FullName(user)}'s details");
+            await _dbContext.SaveChangesAsync();
+
+            return BackWith($"Details saved for {FullName(user)}.", true, back);
+        }
+
+        // =====================================================
+        // SIGN-UPS (from the Create account page)
+        // GET  /Admin/PendingRegistrations     -> Registrations tab
+        // POST /Admin/ApproveRegistration/{id}
+        // POST /Admin/DeclineRegistration/{id}
+        // =====================================================
+
+        [HttpGet]
+        public IActionResult PendingRegistrations()
+        {
+            return Redirect("/Admin/UserAccounts?tab=Registrations");
+        }
+
+        [HttpGet]
+        public IActionResult Approve(string id)
+        {
+            return Redirect("/Admin/UserAccounts?tab=Registrations");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ApproveRegistration(
+            string id, string role, string? deptId, string? position, string? back)
+        {
+            back ??= "/Admin/UserAccounts?tab=Registrations";
+
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null || user.AccountStatus != "Pending")
+                return BackWith("That account request no longer exists.", false, back);
+
+            var department = await FindDepartment(deptId);
+            var ruleError = AdminRules.CheckRoleAndDept(role, department != null);
+
+            if (ruleError != null)
+                return BackWith(ruleError, false, back);
+
+            if (role != RoleAdmin && string.IsNullOrWhiteSpace(position))
+                return BackWith("Enter the position.", false, back);
+
+            var employeeNumber = await GenerateEmployeeNumber(role);
 
             if (employeeNumber == null)
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Unable to generate an Employee ID.");
-
-                await LoadApprovalDepartments(model);
-                return View("Approve", model);
-            }
+                return BackWith("Unable to give an Employee ID. Please try again.", false, back);
 
             user.EmployeeNumber = employeeNumber;
             user.IsActive = true;
             user.AccountStatus = "Approved";
 
-            var updateResult = await _userManager.UpdateAsync(user);
+            var updated = await _userManager.UpdateAsync(user);
 
-            if (!updateResult.Succeeded)
-            {
-                foreach (var error in updateResult.Errors)
-                {
-                    ModelState.AddModelError(
-                        string.Empty, error.Description);
-                }
+            if (!updated.Succeeded)
+                return BackWith(string.Join(" ", updated.Errors.Select(e => e.Description)), false, back);
 
-                await LoadApprovalDepartments(model);
-                return View("Approve", model);
-            }
+            var oldRoles = await _userManager.GetRolesAsync(user);
 
-            var roleResult = await _userManager.AddToRoleAsync(
-                user, model.SelectedRole);
+            if (oldRoles.Count > 0)
+                await _userManager.RemoveFromRolesAsync(user, oldRoles);
 
-            if (!roleResult.Succeeded)
+            var added = await _userManager.AddToRoleAsync(user, role);
+
+            if (!added.Succeeded)
             {
                 user.IsActive = false;
                 user.AccountStatus = "Pending";
                 user.EmployeeNumber = null;
-
                 await _userManager.UpdateAsync(user);
 
-                foreach (var error in roleResult.Errors)
-                {
-                    ModelState.AddModelError(
-                        string.Empty, error.Description);
-                }
-
-                await LoadApprovalDepartments(model);
-                return View("Approve", model);
+                return BackWith(string.Join(" ", added.Errors.Select(e => e.Description)), false, back);
             }
 
-            var employee = new Employee
+            if (department != null && role != RoleAdmin)
             {
-                ApplicationUserId = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                Email = user.Email ?? "",
-                Position = model.SelectedRole == "DepartmentHead"
-                    ? "Department Head"
-                    : model.SelectedRole,
-                HireDate = DateTime.Today,
-                DepartmentId = model.DepartmentId!.Value
+                _dbContext.Employees.Add(new Employee
+                {
+                    ApplicationUserId = user.Id,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName,
+                    Email = user.Email ?? "",
+                    Position = (position ?? "").Trim(),
+                    HireDate = DateTime.Today,
+                    DepartmentId = department.Id
+                });
+            }
+
+            await AddLog("Registration Approved",
+                $"Approved {FullName(user)}'s account request as {RoleText(role)} ({employeeNumber})");
+            await _dbContext.SaveChangesAsync();
+
+            return BackWith($"{FullName(user)} approved. Employee ID: {employeeNumber}.", true, back);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeclineRegistration(string id, string? back)
+        {
+            back ??= "/Admin/UserAccounts?tab=Registrations";
+
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null || user.AccountStatus != "Pending")
+                return BackWith("That account request no longer exists.", false, back);
+
+            var name = FullName(user);
+
+            // Removed (not kept as rejected) so the person can sign up again later.
+            var deleted = await _userManager.DeleteAsync(user);
+
+            if (!deleted.Succeeded)
+                return BackWith(string.Join(" ", deleted.Errors.Select(e => e.Description)), false, back);
+
+            await AddLog("Registration Declined", $"Declined {name}'s account request");
+            await _dbContext.SaveChangesAsync();
+
+            return BackWith($"{name}'s account request was declined.", true, back);
+        }
+
+        // =====================================================
+        // SHARED HELPERS FOR THE ADMIN PAGES
+        // =====================================================
+
+        // The dark sidebar + top bar (same as the dashboard).
+        private async Task UseAdminShell(string activePage)
+        {
+            var admin = await _userManager.GetUserAsync(User);
+
+            ViewData["Shell"] = new ShellModel
+            {
+                UserName = admin == null
+                    ? User.Identity?.Name ?? "Administrator"
+                    : FullName(admin),
+                Role = "Admin",
+                RoleLabel = "System Administrator",
+                ActivePage = activePage,
+                Preview = false
             };
-
-            _dbContext.Employees.Add(employee);
-
-            try
-            {
-                await _dbContext.SaveChangesAsync();
-            }
-            catch
-            {
-                await _userManager.RemoveFromRoleAsync(
-                    user, model.SelectedRole);
-
-                user.IsActive = false;
-                user.AccountStatus = "Pending";
-                user.EmployeeNumber = null;
-
-                await _userManager.UpdateAsync(user);
-
-                ModelState.AddModelError(
-                    string.Empty,
-                    "The employee record could not be saved. The account approval was rolled back.");
-
-                await LoadApprovalDepartments(model);
-                return View("Approve", model);
-            }
-
-            TempData["SuccessMessage"] =
-                $"{user.FirstName} {user.LastName} was approved. Employee ID: {employeeNumber}";
-
-            return RedirectToAction(nameof(UserAccounts));
         }
 
-        // =====================================================
-        // LOAD DEPARTMENTS FOR APPROVAL
-        // =====================================================
-
-        private async Task LoadApprovalDepartments(
-            AdminApprovalViewModel model)
+        // After a form: show the message and go back to the page it came from.
+        private IActionResult BackWith(string message, bool ok, string? back)
         {
-            model.Departments = await _dbContext.Departments
-                .OrderBy(d => d.DepartmentName)
-                .Select(d => new SelectListItem
-                {
-                    Value = d.Id.ToString(),
-                    Text = d.DepartmentName
-                })
-                .ToListAsync();
+            TempData[ok ? "Toast" : "Error"] = message;
+
+            return !string.IsNullOrEmpty(back) && Url.IsLocalUrl(back)
+                ? LocalRedirect(back)
+                : Redirect("/Admin/UserAccounts");
         }
 
-        // =====================================================
-        // LOAD DEPARTMENTS FOR CREATE ACCOUNT
-        // =====================================================
-
-        private async Task LoadCreateAccountDepartments(
-            CreateAccountViewModel model)
+        private async Task<Department?> FindDepartment(string? deptId)
         {
-            model.Departments = await _dbContext.Departments
-                .OrderBy(d => d.DepartmentName)
-                .Select(d => new SelectListItem
-                {
-                    Value = d.Id.ToString(),
-                    Text = d.DepartmentName
-                })
-                .ToListAsync();
+            if (!int.TryParse(deptId, out var id))
+                return null;
+
+            return await _dbContext.Departments.FirstOrDefaultAsync(d => d.Id == id);
         }
+
+        // Adds an Activity Log entry (saved with the next SaveChangesAsync).
+        private async Task AddLog(string action, string description)
+        {
+            var admin = await _userManager.GetUserAsync(User);
+
+            _dbContext.ActivityLogs.Add(new ActivityLog
+            {
+                Action = action,
+                Description = description,
+                PerformedBy = admin == null ? "Administrator" : FullName(admin),
+                CreatedAt = DateTime.Now
+            });
+        }
+
+        // A head who is removed or deactivated goes back to a regular Employee.
+        private async Task MakeRegularEmployee(ApplicationUser user)
+        {
+            if (await _userManager.IsInRoleAsync(user, RoleHead))
+                await _userManager.RemoveFromRoleAsync(user, RoleHead);
+
+            if (!await _userManager.IsInRoleAsync(user, RoleEmployee))
+                await _userManager.AddToRoleAsync(user, RoleEmployee);
+
+            var employee = await _dbContext.Employees
+                .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id);
+
+            if (employee != null && employee.Position == HeadPosition)
+                employee.Position = RoleEmployee;
+        }
+
+        private static string FullName(ApplicationUser user) =>
+            (user.FirstName + " " + user.LastName).Trim();
+
+        // Database role names -> the keys the Shyft pages use.
+        private static string ToShellRole(IList<string> roles)
+        {
+            if (roles.Contains(RoleAdmin)) return RoleAdmin;
+            if (roles.Contains(RoleHr)) return RoleHr;
+            if (roles.Contains(RoleHead)) return "DeptHead";
+            if (roles.Contains(RoleEmployee)) return RoleEmployee;
+            return "";
+        }
+
+        private static string RoleText(string role) =>
+            ShyftUi.RoleLabel(role == RoleHead ? "DeptHead" : role);
+
+        // Meets the password rules in Program.cs: 8+ characters,
+        // upper case, lower case and a digit.
+        private static string TemporaryPassword() =>
+            "Shyft" + RandomNumberGenerator.GetInt32(100000, 1000000);
 
         // =====================================================
         // GENERATE RANDOM SIX-DIGIT EMPLOYEE ID

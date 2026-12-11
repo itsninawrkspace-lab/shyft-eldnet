@@ -18,13 +18,17 @@
 {
     <div class="notice notice-error" role="alert">@err</div>
 }
+@if (TempData["Notice"] is string notice)
+{
+    <div class="notice" role="status">@notice</div>
+}
 
 <section class="card panel">
     <div class="panel-toolbar">
         <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="Model.Tabs" />
         @if (Model.Tab != "Registrations")
         {
-            <form class="search" method="get" action="/Preview/Accounts" role="search">
+            <form class="search" method="get" action="@Model.ListUrl" role="search">
                 <input type="hidden" name="tab" value="@Model.Tab" />
                 @ShyftIcons.Get("search")
                 <input name="q" value="@Model.Query" placeholder="Search name, Employee ID or email" aria-label="Search accounts" />
@@ -45,8 +49,8 @@
                     <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(r.Name.Split(' ').Take(2).Select(p => p[0]))</div>
                     <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email · requested @r.Ago.ToLower()</span></div>
                     <div class="actions">
-                        <button type="button" class="btn btn-primary btn-sm" data-open="approve-@r.Id">Approve</button>
-                        <form method="post" action="/Preview/DeclineRegistration/@r.Id?back=@Uri.EscapeDataString(back)">
+                        <button type="button" class="btn btn-primary btn-sm" data-open="approve-@r.Key">Approve</button>
+                        <form method="post" action="@Model.BaseUrl/DeclineRegistration/@r.Key?back=@Uri.EscapeDataString(back)">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="btn btn-outline-plain btn-sm btn-danger-text">Decline</button>
                         </form>
@@ -100,7 +104,7 @@
                                     <div class="actions">
                                         <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
                                         <button type="button" class="btn btn-outline-plain btn-sm" data-open="role-@a.Id">Change Role</button>
-                                        <form method="post" action="/Preview/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)">
+                                        <form method="post" action="@Model.BaseUrl/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-outline-plain btn-sm @(a.Active ? "btn-danger-text" : "")">@(a.Active ? "Deactivate" : "Activate")</button>
                                         </form>
@@ -117,12 +121,12 @@
 
 @* ---------- Create Account ---------- *@
 <div class="modal-backdrop" id="create-account" data-backdrop hidden="@(!Model.ShowCreateForm)">
-    <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="ca-title" method="post" action="/Preview/CreateAccount" novalidate>
+    <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="ca-title" method="post" action="@Model.BaseUrl/CreateAccount" novalidate>
         @Html.AntiForgeryToken()
         <div class="modal-head">
             <div>
                 <h2 id="ca-title">Create Account</h2>
-                <p class="muted small">An Employee ID is given automatically. In the preview, new accounts log in with the sample password.</p>
+                <p class="muted small">An Employee ID is given automatically. In the preview, new accounts log in with the sample password; otherwise you get a temporary password to give them.</p>
             </div>
             <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
         </div>
@@ -182,19 +186,19 @@
 @* ---------- Approve a sign-up (one per request) ---------- *@
 @foreach (var r in Model.Registrations)
 {
-    <div class="modal-backdrop" id="approve-@r.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="ap-@r.Id" method="post" action="/Preview/ApproveRegistration/@r.Id?back=@Uri.EscapeDataString(back)" novalidate>
+    <div class="modal-backdrop" id="approve-@r.Key" data-backdrop hidden>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="ap-@r.Key" method="post" action="@Model.BaseUrl/ApproveRegistration/@r.Key?back=@Uri.EscapeDataString(back)" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
-                    <h2 id="ap-@r.Id">Approve @r.Name</h2>
+                    <h2 id="ap-@r.Key">Approve @r.Name</h2>
                     <p class="muted small">@r.Email · They get an Employee ID and can log in right away.</p>
                 </div>
                 <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
             </div>
             <div class="field">
-                <label for="ap-role-@r.Id">Role</label>
-                <select id="ap-role-@r.Id" name="role" data-role-select>
+                <label for="ap-role-@r.Key">Role</label>
+                <select id="ap-role-@r.Key" name="role" data-role-select>
                     @foreach (var (value, label) in roles)
                     {
                         <option value="@value">@label</option>
@@ -202,8 +206,8 @@
                 </select>
             </div>
             <div class="field" data-dept-field>
-                <label for="ap-dept-@r.Id">Department</label>
-                <select id="ap-dept-@r.Id" name="deptId" required>
+                <label for="ap-dept-@r.Key">Department</label>
+                <select id="ap-dept-@r.Key" name="deptId" required>
                     <option value="">Choose a department</option>
                     @foreach (var d in Model.Departments)
                     {
@@ -212,8 +216,8 @@
                 </select>
             </div>
             <div class="field">
-                <label for="ap-pos-@r.Id">Position</label>
-                <input id="ap-pos-@r.Id" name="position" placeholder="e.g. Accountant" required />
+                <label for="ap-pos-@r.Key">Position</label>
+                <input id="ap-pos-@r.Key" name="position" placeholder="e.g. Accountant" required />
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
@@ -227,7 +231,7 @@
 @foreach (var a in Model.Accounts)
 {
     <div class="modal-backdrop" id="edit-@a.Id" data-backdrop hidden>
-        <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="ed-@a.Id" method="post" action="/Preview/EditAccount/@a.Id?back=@Uri.EscapeDataString(back)" novalidate>
+        <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="ed-@a.Id" method="post" action="@Model.BaseUrl/EditAccount/@a.Id?back=@Uri.EscapeDataString(back)" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
@@ -272,7 +276,7 @@
 @foreach (var a in Model.Accounts.Where(a => !a.IsMe))
 {
     <div class="modal-backdrop" id="role-@a.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rl-@a.Id" method="post" action="/Preview/AccountRole/@a.Id?back=@Uri.EscapeDataString(back)" novalidate>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="rl-@a.Id" method="post" action="@Model.BaseUrl/AccountRole/@a.Id?back=@Uri.EscapeDataString(back)" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
@@ -283,7 +287,7 @@
             </div>
             @if (a.IsHead)
             {
-                <p class="notice notice-error">@a.Name is a department head. Remove them as head on the <a href="/Preview/Departments">Departments</a> page first.</p>
+                <p class="notice notice-error">@a.Name is a department head. Remove them as head on the <a href="@Model.DepartmentsUrl">Departments</a> page first.</p>
                 <div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Close</button></div>
             }
             else

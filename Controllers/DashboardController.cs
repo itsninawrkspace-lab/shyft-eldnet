@@ -1,4 +1,6 @@
+using Employee_Leave_and_Overtime_Management_System.Helpers;
 using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.Services;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using EmploymentLeaveAndOvertimeManagement.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -25,6 +27,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             _dbContext = dbContext;
         }
 
+        // =====================================================
+        // EMPLOYEE DASHBOARD (new dark design, real database)
+        // URL: /Dashboard/Index
+        // Uses the same page as the preview: Views/Dashboards/Employee.cshtml
+        // =====================================================
+
         public async Task<IActionResult> Index()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -40,174 +48,189 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 return RedirectToAction("Login", "Account");
             }
 
-            if (string.IsNullOrWhiteSpace(user.Email))
+            // The employee record: linked by account id (older records by email).
+            var employee = await _dbContext.Employees
+                .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id)
+                ?? await _dbContext.Employees
+                    .FirstOrDefaultAsync(e => e.Email == user.Email);
+
+            var model = new EmployeeDashModel();
+
+            if (employee != null)
             {
-                return Forbid();
-            }
+                var employeeId = employee.Id;
 
-            var employeeMatches = await _dbContext.Employees
-                .Where(employee => employee.Email == user.Email)
-                .Select(employee => new
+                // ---------- My requests (leave, overtime, undertime) ----------
+                var leave = await _dbContext.LeaveRequests
+                    .Include(r => r.LeaveType)
+                    .Where(r => r.EmployeeId == employeeId)
+                    .ToListAsync();
+
+                var overtime = await _dbContext.OvertimeRequests
+                    .Where(r => r.EmployeeId == employeeId)
+                    .ToListAsync();
+
+                var undertime = await _dbContext.UnderTimeRequest
+                    .Where(r => r.EmployeeId == employeeId)
+                    .ToListAsync();
+
+                var mine = new List<(DateTime Filed, RequestRowModel Row)>();
+
+                mine.AddRange(leave.Select(r => (r.DateFiled, new RequestRowModel
                 {
-                    employee.Id,
-                    employee.FirstName,
-                    employee.LastName
-                })
-                .Take(2)
-                .ToListAsync();
+                    Id = r.Id,
+                    OwnerName = employee.FirstName + " " + employee.LastName,
+                    Title = (r.LeaveType?.LeaveName ?? "Leave").Contains("Leave")
+                        ? r.LeaveType?.LeaveName ?? "Leave"
+                        : (r.LeaveType?.LeaveName ?? "") + " Leave",
+                    When = r.StartDate.Date == r.EndDate.Date
+                        ? r.StartDate.ToString("MMM d, yyyy")
+                        : $"{r.StartDate:MMM d} – {r.EndDate:MMM d, yyyy}",
+                    Length = ShyftUi.Plural(LeaveDays(r.StartDate, r.EndDate), "day"),
+                    Icon = (r.LeaveType?.LeaveName ?? "").Contains("Sick") ? "umbrella" : "calendar",
+                    Status = r.Status,
+                    Reason = r.Reason,
+                    IsMine = true
+                })));
 
-            // Fail closed if the existing email-based link is missing or ambiguous.
-            if (employeeMatches.Count != 1)
-            {
-                return Forbid();
-            }
-
-            var employee = employeeMatches[0];
-            var employeeId = employee.Id;
-            var today = DateTime.Today;
-            var monthStart = new DateTime(today.Year, today.Month, 1);
-            var nextMonth = monthStart.AddMonths(1);
-
-            var pendingCount =
-                await _dbContext.LeaveRequests.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status.StartsWith("Pending"))
-                + await _dbContext.OvertimeRequests.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status.StartsWith("Pending"))
-                + await _dbContext.UnderTimeRequest.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status.StartsWith("Pending"));
-
-            var approvedCount =
-                await _dbContext.LeaveRequests.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status == "Approved")
-                + await _dbContext.OvertimeRequests.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status == "Approved")
-                + await _dbContext.UnderTimeRequest.CountAsync(request =>
-                    request.EmployeeId == employeeId && request.Status == "Approved");
-
-            var overtimeCount = await _dbContext.OvertimeRequests
-                .CountAsync(request => request.EmployeeId == employeeId);
-            var underTimeCount = await _dbContext.UnderTimeRequest
-                .CountAsync(request => request.EmployeeId == employeeId);
-
-            var balances = await _dbContext.LeaveBalances
-                .Where(balance => balance.EmployeeId == employeeId)
-                .Select(balance => new LeaveBalanceItemViewModel
+                mine.AddRange(overtime.Select(r => (r.DateFiled, new RequestRowModel
                 {
-                    LeaveType = balance.LeaveType == null
-                        ? "Leave"
-                        : balance.LeaveType.LeaveName,
-                    TotalDays = balance.TotalDays,
-                    UsedDays = balance.UsedDays,
-                    AvailableDays = balance.TotalDays - balance.UsedDays
-                })
-                .ToListAsync();
+                    Id = r.Id,
+                    OwnerName = employee.FirstName + " " + employee.LastName,
+                    Title = "Overtime",
+                    When = $"{r.OvertimeDate:MMM d, yyyy} · {Time(r.StartTime)} – {Time(r.EndTime)}",
+                    Length = ShyftUi.Plural(r.Hours > 0 ? r.Hours : Hours(r.StartTime, r.EndTime), "hr"),
+                    Icon = "clock",
+                    Status = r.Status,
+                    Reason = r.Reason,
+                    IsMine = true
+                })));
 
-            var approvedLeaveRows = await _dbContext.LeaveRequests
-                .Where(request =>
-                    request.EmployeeId == employeeId
-                    && request.Status == "Approved"
-                    && request.EndDate >= monthStart
-                    && request.StartDate < nextMonth)
-                .Select(request => new { request.StartDate, request.EndDate })
-                .ToListAsync();
-
-            var approvedLeaveDates = new List<DateTime>();
-            foreach (var leave in approvedLeaveRows)
-            {
-                var firstDate = leave.StartDate.Date < monthStart
-                    ? monthStart
-                    : leave.StartDate.Date;
-                var lastDate = leave.EndDate.Date >= nextMonth
-                    ? nextMonth.AddDays(-1)
-                    : leave.EndDate.Date;
-
-                for (var date = firstDate; date <= lastDate; date = date.AddDays(1))
+                mine.AddRange(undertime.Select(r => (r.DateFiled, new RequestRowModel
                 {
-                    approvedLeaveDates.Add(date);
+                    Id = r.Id,
+                    OwnerName = employee.FirstName + " " + employee.LastName,
+                    Title = "Undertime",
+                    When = $"{r.RequestDate:MMM d, yyyy} · {Time(r.RequestedStartTime)} – {Time(r.RequestedEndTime)}",
+                    Length = ShyftUi.Plural(Hours(r.RequestedStartTime, r.RequestedEndTime), "hr"),
+                    Icon = "clock",
+                    Status = r.Status,
+                    Reason = r.Reason,
+                    IsMine = true
+                })));
+
+                model.Pending = mine.Count(m => m.Row.Status.StartsWith("Pending"));
+                model.Returned = mine.Count(m => m.Row.Status.StartsWith("Returned"));
+                model.Recent = mine
+                    .OrderByDescending(m => m.Filed)
+                    .Take(5)
+                    .Select(m => m.Row)
+                    .ToList();
+
+                // ---------- Leave balances ----------
+                // A leave type without a balance row yet shows its default days.
+                var types = await _dbContext.LeaveTypes
+                    .OrderBy(t => t.LeaveName)
+                    .ToListAsync();
+
+                var balances = await _dbContext.LeaveBalances
+                    .Where(b => b.EmployeeId == employeeId)
+                    .ToListAsync();
+
+                foreach (var type in types)
+                {
+                    var balance = balances.FirstOrDefault(b => b.LeaveTypeId == type.Id);
+                    var total = balance?.TotalDays ?? type.DefaultDays;
+                    var used = balance?.UsedDays ?? 0;
+
+                    model.Balances.Add(new BalanceLineModel
+                    {
+                        Name = type.LeaveName,
+                        Total = total,
+                        Left = Math.Max(0, total - used)
+                    });
+                }
+
+                model.DaysTotal = model.Balances.Sum(b => b.Total);
+                model.DaysLeft = model.Balances.Sum(b => b.Left);
+
+                // ---------- Teammates on approved leave this week ----------
+                var today = DateTime.Today;
+                var sunday = today.AddDays(-(int)today.DayOfWeek);
+                var saturday = sunday.AddDays(6);
+
+                var teamLeave = await _dbContext.LeaveRequests
+                    .Include(r => r.Employee)
+                    .Include(r => r.LeaveType)
+                    .Where(r => r.Status == "Approved" &&
+                                r.Employee != null &&
+                                r.Employee.DepartmentId == employee.DepartmentId &&
+                                r.EmployeeId != employeeId &&
+                                r.StartDate <= saturday &&
+                                r.EndDate >= sunday)
+                    .ToListAsync();
+
+                model.Week = new WeekLeaveModel { Label = "Teammates on leave this week" };
+
+                for (var i = 0; i < 7; i++)
+                {
+                    var day = sunday.AddDays(i);
+
+                    model.Week.Days.Add(new WeekDayModel
+                    {
+                        Date = day,
+                        IsToday = day == today,
+                        Out = teamLeave.Count(r => r.StartDate.Date <= day && r.EndDate.Date >= day)
+                    });
+                }
+
+                foreach (var r in teamLeave)
+                {
+                    var days = LeaveDays(r.StartDate, r.EndDate);
+                    var when = today >= r.StartDate.Date && today <= r.EndDate.Date
+                        ? $"Day {(today - r.StartDate.Date).Days + 1} of {days}"
+                        : r.StartDate.Date > today
+                            ? $"From {r.StartDate:MMM d}"
+                            : $"Until {r.EndDate:MMM d}";
+
+                    model.Week.People.Add(new PersonOnLeaveModel
+                    {
+                        Name = $"{r.Employee!.FirstName} {r.Employee.LastName}",
+                        Position = r.Employee.Position ?? "",
+                        Title = r.LeaveType?.LeaveName ?? "Leave",
+                        When = when
+                    });
                 }
             }
+            else
+            {
+                // No employee record yet (the Admin hasn't put them in a department).
+                var today = DateTime.Today;
+                var sunday = today.AddDays(-(int)today.DayOfWeek);
 
-            var leaveRows = await _dbContext.LeaveRequests
-                .Where(request => request.EmployeeId == employeeId)
-                .OrderByDescending(request => request.DateFiled)
-                .Take(10)
-                .Select(request => new
+                for (var i = 0; i < 7; i++)
                 {
-                    request.DateFiled,
-                    request.StartDate,
-                    request.EndDate,
-                    request.Status
-                })
-                .ToListAsync();
+                    var day = sunday.AddDays(i);
+                    model.Week.Days.Add(new WeekDayModel { Date = day, IsToday = day == today });
+                }
 
-            var overtimeRows = await _dbContext.OvertimeRequests
-                .Where(request => request.EmployeeId == employeeId)
-                .OrderByDescending(request => request.DateFiled)
-                .Take(10)
-                .Select(request => new
-                {
-                    request.DateFiled,
-                    request.OvertimeDate,
-                    request.StartTime,
-                    request.EndTime,
-                    request.Status
-                })
-                .ToListAsync();
+                TempData["Toast"] = "Your account isn’t linked to a department yet. Ask the System Administrator.";
+            }
 
-            var underTimeRows = await _dbContext.UnderTimeRequest
-                .Where(request => request.EmployeeId == employeeId)
-                .OrderByDescending(request => request.DateFiled)
-                .Take(10)
-                .Select(request => new
-                {
-                    request.DateFiled,
-                    request.RequestDate,
-                    request.RequestedStartTime,
-                    request.RequestedEndTime,
-                    request.Status
-                })
-                .ToListAsync();
+            ViewData["Shell"] = await new NotificationCenter(_dbContext, _userManager)
+                .ShellFor(user, "dashboard");
 
-            var recentRequests = new List<RequestHistoryViewModel>();
-            recentRequests.AddRange(leaveRows.Select(request => new RequestHistoryViewModel
-            {
-                RequestType = "Leave",
-                DateFiled = request.DateFiled,
-                RequestedSchedule = $"{request.StartDate:MMM dd, yyyy} - {request.EndDate:MMM dd, yyyy}",
-                Status = request.Status
-            }));
-            recentRequests.AddRange(overtimeRows.Select(request => new RequestHistoryViewModel
-            {
-                RequestType = "Overtime",
-                DateFiled = request.DateFiled,
-                RequestedSchedule = $"{request.OvertimeDate:MMM dd, yyyy}, {request.StartTime} - {request.EndTime}",
-                Status = request.Status
-            }));
-            recentRequests.AddRange(underTimeRows.Select(request => new RequestHistoryViewModel
-            {
-                RequestType = "Undertime",
-                DateFiled = request.DateFiled,
-                RequestedSchedule = $"{request.RequestDate:MMM dd, yyyy}, {request.RequestedStartTime} - {request.RequestedEndTime}",
-                Status = request.Status
-            }));
-
-            var model = new EmployeeDashboardViewModel
-            {
-                EmployeeName = $"{employee.FirstName} {employee.LastName}",
-                EmployeeNumber = user.EmployeeNumber ?? string.Empty,
-                PendingRequestsCount = pendingCount,
-                ApprovedRequestsCount = approvedCount,
-                OvertimeRequestsCount = overtimeCount,
-                UnderTimeRequestsCount = underTimeCount,
-                LeaveBalances = balances,
-                ApprovedLeaveDates = approvedLeaveDates,
-                RecentRequests = recentRequests
-                    .OrderByDescending(request => request.DateFiled)
-                    .Take(10)
-                    .ToList()
-            };
-
-            return View("EmployeeDashboard", model);
+            return View("~/Views/Dashboards/Employee.cshtml", model);
         }
+
+        // Calendar days from start to end, counting both.
+        private static int LeaveDays(DateTime start, DateTime end) =>
+            Math.Max(1, (end.Date - start.Date).Days + 1);
+
+        private static decimal Hours(TimeSpan start, TimeSpan end) =>
+            Math.Round((decimal)(end - start).TotalHours, 1);
+
+        private static string Time(TimeSpan t) =>
+            DateTime.Today.Add(t).ToString("h:mm tt");
     }
 }

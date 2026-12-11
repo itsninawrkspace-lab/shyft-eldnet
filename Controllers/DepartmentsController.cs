@@ -1,5 +1,6 @@
 ﻿using Employee_Leave_and_Overtime_Management_System.Helpers;
 using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.Services;
 using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using EmploymentLeaveAndOvertimeManagement.Data;
@@ -244,12 +245,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             await _userManager.AddToRoleAsync(user, RoleHead);
             employee.Position = HeadPosition;
 
+            // Heads use DMH- IDs, keeping the same digits (EMP-396243 -> DMH-396243).
+            var newId = await Renumber(user, RoleHead);
+
             var name = (user.FirstName + " " + user.LastName).Trim();
 
-            await AddLog("Head Assigned", $"Assigned {name} as head of {department.DepartmentName}");
+            await AddLog("Head Assigned", $"Assigned {name} as head of {department.DepartmentName}" +
+                (newId == null ? "" : $" (new Employee ID {newId})"));
             await _context.SaveChangesAsync();
 
-            return Done($"{name} is now head of {department.DepartmentName}.", true);
+            return Done($"{name} is now head of {department.DepartmentName}." +
+                (newId == null ? "" : $" They now log in with {newId}."), true);
         }
 
         // POST /Departments/RemoveHead/{id}
@@ -285,7 +291,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             await AddLog("Head Removed", $"Removed {names} as head of {department.DepartmentName}");
             await _context.SaveChangesAsync();
 
-            return Done($"{names} is no longer head of {department.DepartmentName}. Its requests now go straight to HR.", true);
+            return Done($"{names} is no longer head of {department.DepartmentName} and logs in with an EMP- ID again. Its requests now go straight to HR.", true);
         }
 
         // ---------- helpers ----------
@@ -310,11 +316,26 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                     if (!await _userManager.IsInRoleAsync(user, RoleEmployee))
                         await _userManager.AddToRoleAsync(user, RoleEmployee);
+
+                    // Back to an EMP- ID with the same digits.
+                    await Renumber(user, RoleEmployee);
                 }
             }
 
             if (employee.Position == HeadPosition)
                 employee.Position = RoleEmployee;
+        }
+
+        // Gives the account an ID that matches its role. Returns the new ID, or null.
+        private async Task<string?> Renumber(ApplicationUser user, string role)
+        {
+            if (EmployeeIds.Fits(user.EmployeeNumber, role))
+                return null;
+
+            user.EmployeeNumber = await EmployeeIds.NewAsync(_userManager, role, user.EmployeeNumber);
+            await _userManager.UpdateAsync(user);
+
+            return user.EmployeeNumber;
         }
 
         private async Task UseAdminShell()

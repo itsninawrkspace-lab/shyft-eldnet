@@ -1,5 +1,6 @@
 ﻿using Employee_Leave_and_Overtime_Management_System.Helpers;
 using Employee_Leave_and_Overtime_Management_System.Models;
+using Employee_Leave_and_Overtime_Management_System.Services;
 using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using Employee_Leave_and_Overtime_Management_System.ViewModels;
@@ -224,10 +225,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 .ToList();
 
             var accounts = new List<AccountRowModel>();
+            var renamed = new List<string>();
 
             foreach (var user in users.Where(u => u.AccountStatus != "Pending"))
             {
-                var role = ToShellRole(await _userManager.GetRolesAsync(user));
+                var dbRoles = await _userManager.GetRolesAsync(user);
+                var role = ToShellRole(dbRoles);
+
+                // Older accounts have IDs like "396243": give them the
+                // role's prefix (EMP-396243, DMH-..., HR-0001, ADM-0001).
+                if (role.Length > 0)
+                {
+                    var dbRole = role == "DeptHead" ? RoleHead : role;
+                    var oldId = user.EmployeeNumber;
+                    var newId = await Renumber(user, dbRole);
+
+                    if (newId != null)
+                        renamed.Add($"{FullName(user)}: {oldId ?? "none"} → {newId}");
+                }
                 var employee = employees.FirstOrDefault(e =>
                     e.ApplicationUserId == user.Id);
 
@@ -310,6 +325,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 ?? (_ => false);
 
             model.Accounts = accounts.Where(a => filter(a) && Match(a)).ToList();
+
+            if (renamed.Count > 0)
+            {
+                await AddLog("Employee IDs Updated", "New ID format: " + string.Join("; ", renamed));
+                await _dbContext.SaveChangesAsync();
+
+                TempData["Notice"] = "Employee IDs now use the new format (they log in with the new ID): " +
+                    string.Join(" · ", renamed);
+            }
 
             return model;
         }
@@ -552,11 +576,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 }
             }
 
+            // The ID's prefix follows the role (EMP-, HR-, ADM-).
+            var newId = await Renumber(user, role);
+
             await AddLog("Role Changed",
-                $"Changed {FullName(user)}'s role to {RoleText(role)}");
+                $"Changed {FullName(user)}'s role to {RoleText(role)}" +
+                (newId == null ? "" : $" (new Employee ID {newId})"));
             await _dbContext.SaveChangesAsync();
 
-            return BackWith($"{FullName(user)} is now {RoleText(role)}.", true, back);
+            return BackWith($"{FullName(user)} is now {RoleText(role)}." +
+                (newId == null ? "" : $" Their new Employee ID (for logging in) is {newId}."), true, back);
         }
 
         // =====================================================
@@ -818,6 +847,21 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             if (employee != null && employee.Position == HeadPosition)
                 employee.Position = RoleEmployee;
+
+            await Renumber(user, RoleEmployee);
+        }
+
+        // Gives the account an ID that matches its role, keeping the digits
+        // when possible. Returns the new ID, or null if it didn't change.
+        private async Task<string?> Renumber(ApplicationUser user, string role)
+        {
+            if (EmployeeIds.Fits(user.EmployeeNumber, role))
+                return null;
+
+            user.EmployeeNumber = await EmployeeIds.NewAsync(_userManager, role, user.EmployeeNumber);
+            await _userManager.UpdateAsync(user);
+
+            return user.EmployeeNumber;
         }
 
         private static string FullName(ApplicationUser user) =>
@@ -842,9 +886,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             "Shyft" + RandomNumberGenerator.GetInt32(100000, 1000000);
 
         // =====================================================
-        // GENERATE RANDOM SIX-DIGIT EMPLOYEE ID
-        // No year, no role prefix, no sequential numbering.
-        // Checks all existing accounts for duplicate IDs.
+        // GENERATE EMPLOYEE ID
+        // Employee EMP-<6 random digits>, Department Head DMH-<6 random digits>,
+        // HR HR-0001..., Admin ADM-0001... Never repeats an existing ID.
         // =====================================================
 
         private async Task<string?> GenerateEmployeeNumber(string role)
@@ -860,27 +904,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (!allowedRoles.Contains(role))
                 return null;
 
-            var existingNumbers = await _userManager.Users
-                .Where(u => u.EmployeeNumber != null)
-                .Select(u => u.EmployeeNumber!)
-                .ToListAsync();
-
-            var usedNumbers = existingNumbers.ToHashSet(
-                StringComparer.OrdinalIgnoreCase);
-
-            string employeeNumber;
-
-            do
-            {
-                int randomNumber = RandomNumberGenerator.GetInt32(
-                    100000,
-                    1000000);
-
-                employeeNumber = randomNumber.ToString();
-
-            } while (usedNumbers.Contains(employeeNumber));
-
-            return employeeNumber;
+            // EMP-123456, DMH-123456, HR-0001, ADM-0001 (see Services/EmployeeIds.cs).
+            return await EmployeeIds.NewAsync(_userManager, role);
         }
     }
 }

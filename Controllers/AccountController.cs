@@ -41,12 +41,23 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            var employeeId = model.LoginIdentifier.Trim();
+            var employeeId = model.LoginIdentifier.Trim().ToUpperInvariant();
 
             var matches = await _userManager.Users
                 .Where(u => u.EmployeeNumber == employeeId)
                 .Take(2)
                 .ToListAsync();
+
+            // Typed only the digits (e.g. 396243): find EMP-396243 or DMH-396243,
+            // and accounts that still have the old digits-only ID.
+            if (matches.Count == 0 && employeeId.Length == 6 && employeeId.All(char.IsDigit))
+            {
+                matches = await _userManager.Users
+                    .Where(u => u.EmployeeNumber == "EMP-" + employeeId ||
+                                u.EmployeeNumber == "DMH-" + employeeId)
+                    .Take(2)
+                    .ToListAsync();
+            }
 
             var user = matches.Count == 1 ? matches[0] : null;
 

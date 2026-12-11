@@ -20,8 +20,8 @@
     // Pages that exist so far. The rest open a "not built yet" page in the preview.
     string UrlFor(string key) => key switch
     {
-        "dashboard" => preview ? "/Preview/Dashboard" : "/Dashboard",
-        "my-requests" => preview ? "/Preview/Index" : "/LeaveRequest",
+        "dashboard" => preview ? "/Preview/Dashboard" : "/Dashboard/Index",
+        "my-requests" => preview ? "/Preview/Index" : "/LeaveRequest/Index",
         "profile" => preview ? "/Preview/Profile" : "#",
         "reviews" => preview ? "/Preview/Reviews" : "#",
         "team" => preview ? "/Preview/Team" : "#",
@@ -32,7 +32,7 @@
         "notifications" => preview ? "/Preview/Notifications" : "#",
         "balance" => preview ? "/Preview/Balance" : "#",
         "accounts" => preview ? "/Preview/Accounts" : "/Admin/UserAccounts",
-        "departments" => preview ? "/Preview/Departments" : "/Departments",
+        "departments" => preview ? "/Preview/Departments" : "/Departments/Index",
         "logs" => preview ? "/Preview/Logs" : "/AdminTools/ActivityLogs",
         _ => preview ? $"/Preview/Soon/{key}" : "#"
     };

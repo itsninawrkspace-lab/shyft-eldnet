@@ -282,7 +282,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 Departments = departments,
                 BaseUrl = "/Admin",
                 ListUrl = "/Admin/UserAccounts",
-                DepartmentsUrl = "/Departments",
+                DepartmentsUrl = "/Departments/Index",
                 Tabs = groups.Select(g => new TabModel
                 {
                     Label = g.Label,

@@ -201,6 +201,95 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // =====================================================
+        // LEAVE BALANCE (anyone who files leave; not the Admin)
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Balance()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+                return Redirect("/Admin/Index");
+
+            var year = DateTime.Today.Year;
+            var yearStart = new DateTime(year, 1, 1);
+            var nextYear = yearStart.AddYears(1);
+
+            var employee = await _db.Employees
+                .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id)
+                ?? await _db.Employees.FirstOrDefaultAsync(e => e.Email == user.Email);
+
+            var model = new BalancePageModel { Year = year };
+
+            var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
+
+            if (employee == null)
+            {
+                TempData["Toast"] = "Your account isn’t linked to a department yet. Ask the System Administrator.";
+            }
+            else
+            {
+                var balances = await _db.LeaveBalances
+                    .Where(b => b.EmployeeId == employee.Id)
+                    .ToListAsync();
+
+                var leave = await _db.LeaveRequests
+                    .Include(r => r.LeaveType)
+                    .Where(r => r.EmployeeId == employee.Id &&
+                                r.StartDate < nextYear && r.EndDate >= yearStart)
+                    .ToListAsync();
+
+                static decimal Days(DateTime from, DateTime to) =>
+                    Math.Max(1, (to.Date - from.Date).Days + 1);
+
+                foreach (var type in types)
+                {
+                    var balance = balances.FirstOrDefault(b => b.LeaveTypeId == type.Id);
+                    var approved = leave
+                        .Where(r => r.LeaveTypeId == type.Id && r.Status == "Approved")
+                        .Sum(r => Days(r.StartDate, r.EndDate));
+
+                    model.Rows.Add(new BalanceRowModel
+                    {
+                        Name = type.LeaveName,
+                        // No balance row yet: the leave type's default days.
+                        Credits = balance?.TotalDays ?? type.DefaultDays,
+                        Used = balance?.UsedDays ?? approved,
+                        Pending = leave
+                            .Where(r => r.LeaveTypeId == type.Id && r.Status.StartsWith("Pending"))
+                            .Sum(r => Days(r.StartDate, r.EndDate))
+                    });
+                }
+
+                var taken = leave
+                    .Where(r => r.Status == "Approved")
+                    .OrderByDescending(r => r.StartDate)
+                    .ToList();
+
+                model.TakenDays = taken.Sum(r => Days(r.StartDate, r.EndDate));
+                model.Taken = taken.Select(r => new BalanceTakenModel
+                {
+                    Id = r.Id,
+                    Type = r.LeaveType?.LeaveName ?? "Leave",
+                    When = r.StartDate.Date == r.EndDate.Date
+                        ? r.StartDate.ToString("MMM d, yyyy")
+                        : $"{r.StartDate:MMM d} – {r.EndDate:MMM d, yyyy}",
+                    Length = ShyftUi.Plural(Days(r.StartDate, r.EndDate), "day"),
+                    ApprovedBy = "HR"
+                }).ToList();
+            }
+
+            model.TotalCredits = model.Rows.Sum(r => r.Credits);
+            model.TotalUsed = model.Rows.Sum(r => r.Used);
+            model.TotalPending = model.Rows.Sum(r => r.Pending);
+
+            ViewData["Shell"] = await Center.ShellFor(user, "balance");
+            return View("~/Views/Pages/Balance.cshtml", model);
+        }
+
+        // =====================================================
         // ABOUT & CONTACT (signed in or not)
         // =====================================================
 

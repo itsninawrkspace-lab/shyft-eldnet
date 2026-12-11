@@ -3,6 +3,8 @@
     Layout = "_ShyftLayout";
     ViewData["Title"] = "Leave Balance";
     string D(decimal v) => v.ToString("0.#");
+    // Preview pages link to /Preview/...; the real page to the real ones.
+    var preview = (ViewData["Shell"] as Employee_Leave_and_Overtime_Management_System.ViewModel.ShellModel)?.Preview ?? true;
 }
 
 <div class="page-head">
@@ -10,7 +12,7 @@
         <h2>Leave Balance · @Model.Year</h2>
         <p>Credits are deducted only when HR approves a request. Pending requests are held, not deducted.</p>
     </div>
-    <a href="/Preview/Create" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
+    <a href="@(preview ? "/Preview/Create" : "/LeaveRequest/Create")" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
 </div>
 
 <section class="section" aria-labelledby="sum">
@@ -91,7 +93,7 @@
 </section>
 
 <section class="card panel" aria-labelledby="tk">
-    <div class="panel-head"><h2 id="tk">Leave Taken</h2><a href="/Preview/Index" class="link">All My Requests</a></div>
+    <div class="panel-head"><h2 id="tk">Leave Taken</h2><a href="@(preview ? "/Preview/Index" : "/LeaveRequest/Index")" class="link">All My Requests</a></div>
     @if (!Model.Taken.Any())
     {
         <p class="muted">No approved leave yet this year.</p>

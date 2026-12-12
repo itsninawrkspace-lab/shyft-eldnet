@@ -257,7 +257,121 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     $"{employee.Department?.DepartmentName ?? "Your department"} has no department head, so it goes straight to HR.", "HR");
 
             var name = $"{head.FirstName} {head.LastName}".Trim();
+
+            // A head who is on leave doesn't receive requests: they go to HR.
+            if (await OnLeaveUntilAsync(head.Id) is DateTime until)
+                return (LeaveStatus.PendingHR,
+                    $"{name} (Department Head) is on leave until {until:MMM d}, so it goes straight to HR.", "HR");
+
             return (LeaveStatus.PendingHead, $"{name} (Department Head) reviews it first, then HR decides.", name);
+        }
+
+        // ---------- who is on leave ----------
+
+        // The last day of the approved leave covering today (joined
+        // back-to-back leave counts as one), or null if not on leave.
+        public async Task<DateTime?> OnLeaveUntilAsync(int employeeId)
+        {
+            var today = DateTime.Today;
+
+            var leave = await _db.LeaveRequests
+                .Where(r => r.EmployeeId == employeeId && r.Status == LeaveStatus.Approved && r.EndDate >= today)
+                .Select(r => new { r.StartDate, r.EndDate })
+                .ToListAsync();
+
+            if (!leave.Any(r => r.StartDate.Date <= today && r.EndDate.Date >= today))
+                return null;
+
+            var until = today;
+            bool extended;
+            do
+            {
+                extended = false;
+                foreach (var r in leave)
+                {
+                    if (r.StartDate.Date <= until.AddDays(1) && r.EndDate.Date > until)
+                    {
+                        until = r.EndDate.Date;
+                        extended = true;
+                    }
+                }
+            } while (extended);
+
+            return until;
+        }
+
+        public record Away(string Name, string Role, string Department, DateTime Until);
+
+        // HR users and Department Heads who are on approved leave today.
+        public async Task<List<Away>> ApproversAwayAsync()
+        {
+            var today = DateTime.Today;
+            var result = new List<Away>();
+
+            var onLeave = await _db.LeaveRequests
+                .Where(r => r.Status == LeaveStatus.Approved && r.StartDate <= today && r.EndDate >= today)
+                .Select(r => r.EmployeeId)
+                .Distinct()
+                .ToListAsync();
+
+            var people = await _db.Employees
+                .Include(e => e.ApplicationUser)
+                .Include(e => e.Department)
+                .Where(e => onLeave.Contains(e.Id) && e.ApplicationUser != null && e.ApplicationUser.IsActive)
+                .ToListAsync();
+
+            foreach (var e in people)
+            {
+                var roles = await _userManager.GetRolesAsync(e.ApplicationUser!);
+                var role = roles.Contains("HR") ? "HR Personnel"
+                         : roles.Contains("DepartmentHead") || e.Position == HeadPosition ? "Department Head"
+                         : null;
+
+                if (role != null && await OnLeaveUntilAsync(e.Id) is DateTime until)
+                    result.Add(new Away($"{e.FirstName} {e.LastName}".Trim(), role,
+                        e.Department?.DepartmentName ?? "—", until));
+            }
+
+            return result.OrderBy(a => a.Role).ThenBy(a => a.Name).ToList();
+        }
+
+        // "On leave today: Maria Santos (HR, until Dec 14) · Ramon Aquino (Head of Finance, until Dec 16)."
+        public static string? AwayText(List<Away> away) =>
+            away.Count == 0 ? null :
+            "Approvers on leave today: " + string.Join(" · ", away.Select(a =>
+                $"{a.Name} ({(a.Role == "HR Personnel" ? "HR" : "Head of " + a.Department)}, back after {a.Until:MMM d})")) +
+            (away.Any(a => a.Role == "Department Head") ? ". Their departments’ requests come straight to HR meanwhile." : ".");
+
+        // Requests waiting for a head who is now on leave (or gone) move on to HR,
+        // so nothing waits while the head is away. Saves its own changes.
+        public async Task<int> SendWaitingForAwayHeadsToHrAsync()
+        {
+            var waiting = (await LoadAsync()).Where(r => r.Status == LeaveStatus.PendingHead).ToList();
+            var moved = 0;
+
+            foreach (var group in waiting.GroupBy(r => r.Employee.DepartmentId))
+            {
+                var anyone = group.First().Employee;
+                var head = await HeadOfAsync(anyone);
+                DateTime? until = head == null ? null : await OnLeaveUntilAsync(head.Id);
+
+                if (head != null && until == null) continue;
+
+                foreach (var r in group)
+                {
+                    // The head's own requests never wait for themselves (already HR), skip safety.
+                    r.SetStatus(LeaveStatus.PendingHR);
+                    Log($"{r.Kind} Sent to HR",
+                        head == null
+                            ? $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) went to HR because the department has no head"
+                            : $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) went to HR because {head.FirstName} {head.LastName} (Department Head) is on leave until {until:MMM d}",
+                        "Shyft", r);
+                    moved++;
+                }
+            }
+
+            if (moved > 0) await _db.SaveChangesAsync();
+            return moved;
         }
 
         // ---------- recommendations and history (from the Activity Log) ----------
@@ -370,6 +484,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             var actorEmployee = await EmployeeOfAsync(actor);
             var actorName = $"{actor.FirstName} {actor.LastName}".Trim();
             var isOwner = actorEmployee != null && actorEmployee.Id == r.Employee.Id;
+
+            // Approvers on leave don't decide: other HR / HR (for heads) handle it.
+            if (actorEmployee != null && await OnLeaveUntilAsync(actorEmployee.Id) is DateTime away)
+                return $"You’re on leave until {away:MMM d}, so you can’t review requests now. " +
+                       (mode.StartsWith("head-") ? "Requests from your department go to HR while you’re away." : "Another HR user will decide.");
             var what = $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When})";
 
             if (mode.StartsWith("head-"))

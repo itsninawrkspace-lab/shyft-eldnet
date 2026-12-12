@@ -217,6 +217,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 TempData["Toast"] = "Your account isn’t linked to a department yet. Ask the System Administrator.";
             }
 
+            // Is my Department Head on leave? Then my requests go straight to HR.
+            if (employee != null && employee.Position != "Department Head")
+            {
+                var center = new RequestCenter(_dbContext, _userManager);
+                var head = await center.HeadOfAsync(employee);
+
+                if (head != null && await center.OnLeaveUntilAsync(head.Id) is DateTime until)
+                    ViewData["AwayNotice"] =
+                        $"Your Department Head, {head.FirstName} {head.LastName}, is on leave until {until:MMM d}. New requests go straight to HR.";
+            }
+
             ViewData["Shell"] = await new NotificationCenter(_dbContext, _userManager)
                 .ShellFor(user, "dashboard");
 

@@ -45,6 +45,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (me == null) return NoDepartment();
 
             var center = Center;
+            await center.SendWaitingForAwayHeadsToHrAsync();
+            await SetAwayNotice(center, me);
             var today = DateTime.Today;
             var requests = await center.LoadAsync(team.Select(e => e.Id).ToList());
             var recs = await center.RecommendationsAsync();
@@ -79,6 +81,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (me == null) return NoDepartment();
 
             var center = Center;
+            await center.SendWaitingForAwayHeadsToHrAsync();
+            await SetAwayNotice(center, me);
             var requests = await center.LoadAsync(team.Select(e => e.Id).ToList());
             var recs = await center.RecommendationsAsync();
             var waiting = Waiting(requests, me);
@@ -219,6 +223,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 shell.MenuCounts["reviews"] = count;
 
             return shell;
+        }
+
+        // While the head is on leave, new requests skip them and go to HR.
+        private async Task SetAwayNotice(RequestCenter center, Employee me)
+        {
+            if (await center.OnLeaveUntilAsync(me.Id) is DateTime until)
+                ViewData["AwayNotice"] =
+                    $"You’re on leave until {until:MMM d}. Requests from {me.Department?.DepartmentName ?? "your department"} go straight to HR, and you can review again when you’re back.";
         }
 
         private IActionResult NoDepartment()

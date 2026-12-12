@@ -127,6 +127,11 @@
                 <div class="toast" role="status" id="toast">@toast</div>
             }
 
+            @if (ViewData["AwayNotice"] is string awayNotice)
+            {
+                <div class="notice notice-warn" role="status">@ShyftIcons.Get("umbrella") @awayNotice</div>
+            }
+
             @RenderBody()
         </main>
     </div>

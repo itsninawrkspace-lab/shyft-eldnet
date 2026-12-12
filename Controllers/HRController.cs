@@ -45,9 +45,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (user == null) return Challenge();
 
             var center = Requests_;
+            await center.SendWaitingForAwayHeadsToHrAsync();
             var me = (await center.EmployeeOfAsync(user))?.Id;
             var today = DateTime.Today;
             var monthStart = new DateTime(today.Year, today.Month, 1);
+            await SetAwayNotice(center, me);
 
             var all = await center.LoadAsync();
             var recs = await center.RecommendationsAsync();
@@ -105,9 +107,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (user == null) return Challenge();
 
             var center = Requests_;
+            await center.SendWaitingForAwayHeadsToHrAsync();
             var me = (await center.EmployeeOfAsync(user))?.Id;
             var all = await center.LoadAsync();
             var recs = await center.RecommendationsAsync();
+            await SetAwayNotice(center, me);
 
             var groups = new List<(string Label, List<RequestCenter.Req> Rows)>
             {
@@ -537,6 +541,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 await _db.OvertimeRequests.CountAsync(r => r.Status == LeaveStatus.PendingHR) +
                 await _db.UnderTimeRequest.CountAsync(r => r.Status == LeaveStatus.PendingHR);
             return shell;
+        }
+
+        // Who can't review today (HR and Dept Heads on leave), shown at the top.
+        private async Task SetAwayNotice(RequestCenter center, int? me)
+        {
+            var text = RequestCenter.AwayText(await center.ApproversAwayAsync());
+
+            if (me is int id && await center.OnLeaveUntilAsync(id) is DateTime until)
+                text = $"You’re on leave until {until:MMM d}: other HR users decide requests while you’re away. " + text;
+
+            if (text != null)
+                ViewData["AwayNotice"] = text;
         }
 
         private void Log(ApplicationUser user, string action, string description)

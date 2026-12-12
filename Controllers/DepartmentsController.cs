@@ -94,9 +94,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 AccountsUrl = "/Admin/UserAccounts"
             };
 
+            var center = new RequestCenter(_context, _userManager);
+
             foreach (var d in departments)
             {
                 var head = d.Employees.FirstOrDefault(IsHead);
+                DateTime? headAway = head == null ? null : await center.OnLeaveUntilAsync(head.Id);
 
                 // System Administrators don't belong to a department, so they aren't counted.
                 var staff = d.Employees
@@ -108,7 +111,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Id = d.Id.ToString(),
                     Name = d.DepartmentName,
                     HeadId = head?.ApplicationUserId ?? (head == null ? null : "e" + head.Id),
-                    HeadName = head == null ? null : (head.FirstName + " " + head.LastName).Trim(),
+                    HeadName = head == null ? null
+                        : (head.FirstName + " " + head.LastName).Trim() +
+                          (headAway is DateTime back ? $" (on leave until {back:MMM d})" : ""),
                     Members = staff.Count(e => e.ApplicationUser?.IsActive == true),
                     AllMembers = d.Employees.Count,
                     WaitingForHead = waiting.GetValueOrDefault(d.Id),

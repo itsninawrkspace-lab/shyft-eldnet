@@ -388,7 +388,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     && e.Position == DepartmentHeadPosition
                     && e.Id != employee.Id
                     && (e.ApplicationUser == null || e.ApplicationUser.IsActive))
-                .Select(e => new { e.FirstName, e.LastName })
+                .Select(e => new { e.Id, e.FirstName, e.LastName })
                 .FirstOrDefaultAsync();
 
             if (head == null)
@@ -396,6 +396,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var dept = employee.Department?.DepartmentName ?? "Your department";
                 return (LeaveStatus.PendingHR, $"Sent to HR: {dept} has no active department head.", "HR");
             }
+
+            // A head who is on leave doesn't receive requests while away.
+            if (await new Services.RequestCenter(_db, _userManager).OnLeaveUntilAsync(head.Id) is DateTime until)
+                return (LeaveStatus.PendingHR, $"Sent to HR: {head.FirstName} {head.LastName} (Dept Head) is on leave until {until:MMM d}.", "HR");
 
             return (LeaveStatus.PendingHead, string.Empty, $"{head.FirstName} {head.LastName}");
         }

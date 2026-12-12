@@ -48,8 +48,64 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (user == null) return Challenge();
 
             ViewData["Shell"] = await Center.ShellFor(user, "profile");
+            ViewData["UsesDefaultPassword"] = await UsesDefaultPassword(user.Id);
             return View("~/Views/Pages/Profile.cshtml", await BuildProfile(user));
         }
+
+        // POST /Me/ChangePassword   (any signed-in user)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(string? currentPassword, string? newPassword, string? confirmPassword)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            string? error = null;
+
+            if (string.IsNullOrEmpty(currentPassword) || string.IsNullOrEmpty(newPassword) || string.IsNullOrEmpty(confirmPassword))
+                error = "Fill in all three password fields.";
+            else if (newPassword != confirmPassword)
+                error = "The new password and its confirmation don’t match.";
+            else if (newPassword == currentPassword)
+                error = "Choose a new password that’s different from the current one.";
+
+            if (error == null)
+            {
+                // Checks the current password and the password rules (8+ characters, upper, lower, number).
+                var result = await _userManager.ChangePasswordAsync(user, currentPassword!, newPassword!);
+
+                if (result.Succeeded)
+                {
+                    var flag = await _db.SystemSettings.FirstOrDefaultAsync(s => s.SettingKey == "default-pw:" + user.Id);
+                    if (flag != null) _db.SystemSettings.Remove(flag);
+
+                    _db.ActivityLogs.Add(new ActivityLog
+                    {
+                        Action = "Account Password Changed",
+                        Description = $"{user.FirstName} {user.LastName} changed their password",
+                        PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                        CreatedAt = DateTime.Now
+                    });
+                    await _db.SaveChangesAsync();
+
+                    // Changing the password signs other sessions out; keep this one signed in.
+                    await _signInManager.RefreshSignInAsync(user);
+
+                    TempData["Success"] = "Your password was changed. Use the new one next time you log in.";
+                    return Redirect("/Me/Profile");
+                }
+
+                error = result.Errors.Any(e => e.Code == "PasswordMismatch")
+                    ? "Your current password is incorrect."
+                    : string.Join(" ", result.Errors.Select(e => e.Description));
+            }
+
+            TempData["PasswordError"] = error;
+            return Redirect("/Me/Profile#password");
+        }
+
+        private async Task<bool> UsesDefaultPassword(string userId) =>
+            await _db.SystemSettings.AnyAsync(s => s.SettingKey == "default-pw:" + userId);
 
         [HttpPost]
         [ValidateAntiForgeryToken]

@@ -63,5 +63,37 @@
                 <button type="submit" class="btn btn-primary">Save Changes</button>
             </div>
         </form>
+
+        @if (!preview)
+        {
+            <div class="panel-head" style="margin-top:28px"><h2 id="password">Change Password</h2></div>
+            @if (ViewData["UsesDefaultPassword"] is true)
+            {
+                <div class="notice notice-warn" role="status" style="margin-bottom:12px">You’re using the default password your System Administrator gave you. Please change it now.</div>
+            }
+            @if (TempData["PasswordError"] is string pwError)
+            {
+                <div class="notice notice-error" role="alert" style="margin-bottom:12px">@pwError</div>
+            }
+            <form method="post" action="/Me/ChangePassword" novalidate style="display:flex;flex-direction:column;gap:16px" aria-labelledby="password">
+                @Html.AntiForgeryToken()
+                <div class="field">
+                    <label for="pw-current">Current password</label>
+                    <input id="pw-current" name="currentPassword" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="field">
+                    <label for="pw-new">New password</label>
+                    <input id="pw-new" name="newPassword" type="password" autocomplete="new-password" required />
+                    <span class="muted small">At least 8 characters, with an uppercase letter, a lowercase letter and a number.</span>
+                </div>
+                <div class="field">
+                    <label for="pw-confirm">Confirm new password</label>
+                    <input id="pw-confirm" name="confirmPassword" type="password" autocomplete="new-password" required />
+                </div>
+                <div class="modal-actions">
+                    <button type="submit" class="btn btn-primary">Change Password</button>
+                </div>
+            </form>
+        }
     </section>
 </div>

@@ -11,13 +11,21 @@
     var preview = shell.Preview;
 
     // Real pages: the bell's unread count comes from the database on every page.
-    if (!preview && shell.ActivePage != "notifications" && User.Identity?.IsAuthenticated == true)
+    var usesDefaultPassword = false;
+    if (!preview && User.Identity?.IsAuthenticated == true)
     {
         var me = await ShyftUsers.GetUserAsync(User);
         if (me != null)
         {
-            shell.UnreadNotifications = await new Employee_Leave_and_Overtime_Management_System.Services
-                .NotificationCenter(ShyftDb, ShyftUsers).UnreadCount(me);
+            if (shell.ActivePage != "notifications")
+            {
+                shell.UnreadNotifications = await new Employee_Leave_and_Overtime_Management_System.Services
+                    .NotificationCenter(ShyftDb, ShyftUsers).UnreadCount(me);
+            }
+
+            // Accounts the Admin created start with the default password until it's changed.
+            var flag = "default-pw:" + me.Id;
+            usesDefaultPassword = ShyftDb.SystemSettings.Any(s => s.SettingKey == flag);
         }
     }
 
@@ -89,9 +97,13 @@
                 <a href="@UrlFor("profile")" class="nav-link @(shell.ActivePage == "profile" ? "active" : "")" aria-current="@(shell.ActivePage == "profile" ? "page" : null)">
                     @ShyftIcons.Get("user")<span>My Profile</span>
                 </a>
-                <a href="@(preview ? "/Preview/About" : "/Me/About")" class="nav-link @(shell.ActivePage == "about" ? "active" : "")" aria-current="@(shell.ActivePage == "about" ? "page" : null)">
-                    @ShyftIcons.Get("alert")<span>About &amp; Contact</span>
-                </a>
+                @if (preview || shell.Role != "Admin")
+                {
+                    @* The System Administrator receives the Contact messages (Notifications), so no About & Contact. *@
+                    <a href="@(preview ? "/Preview/About" : "/Me/About")" class="nav-link @(shell.ActivePage == "about" ? "active" : "")" aria-current="@(shell.ActivePage == "about" ? "page" : null)">
+                        @ShyftIcons.Get("alert")<span>About &amp; Contact</span>
+                    </a>
+                }
                 <form asp-controller="@(preview ? "Preview" : "Account")" asp-action="Logout" method="post">
                     <button type="submit" class="nav-link nav-button">@ShyftIcons.Get("logout")<span>Sign Out</span></button>
                 </form>
@@ -125,6 +137,11 @@
             @if (TempData["Toast"] is string toast)
             {
                 <div class="toast" role="status" id="toast">@toast</div>
+            }
+
+            @if (usesDefaultPassword && shell.ActivePage != "profile")
+            {
+                <div class="notice notice-warn" role="alert">You’re still using the default password. <a href="/Me/Profile#password" class="link">Change it in My Profile</a> so nobody else can log in as you.</div>
             }
 
             @if (ViewData["AwayNotice"] is string awayNotice)

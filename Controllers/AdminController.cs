@@ -398,7 +398,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (employeeNumber == null)
                 return "Unable to give an Employee ID. Please try again.";
 
-            var password = TemporaryPassword();
+            var password = DefaultPassword;
 
             var user = new ApplicationUser
             {
@@ -411,7 +411,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 AccountStatus = "Approved"
             };
 
-            var created = await _userManager.CreateAsync(user, password);
+            // The default password ("12345") is shorter than the password rules allow,
+            // so it is set directly (the rules still apply when the user changes it).
+            user.PasswordHash = _userManager.PasswordHasher.HashPassword(user, password);
+            var created = await _userManager.CreateAsync(user);
 
             if (!created.Succeeded)
                 return string.Join(" ", created.Errors.Select(e => e.Description));
@@ -442,6 +445,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             await AddLog("Account Created",
                 $"Created {RoleText(form.Role)} account for {FullName(user)} ({employeeNumber})");
 
+            // Reminds them to change it (My Profile → Change Password) until they do.
+            _dbContext.SystemSettings.Add(new SystemSetting
+            {
+                SettingKey = "default-pw:" + user.Id,
+                SettingValue = "1"
+            });
+
             try
             {
                 await _dbContext.SaveChangesAsync();
@@ -452,10 +462,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 return "The employee record could not be saved, so the account was not created.";
             }
 
-            // Not a toast: the admin needs time to copy the password.
+            // Not a toast: the admin needs time to copy the details.
             TempData["Notice"] =
                 $"Account created for {FullName(user)}. Employee ID: {employeeNumber}. " +
-                $"Temporary password: {password} (give this to them so they can log in).";
+                $"Default password: {password}. They’ll be reminded to change it in My Profile.";
 
             return null;
         }
@@ -894,10 +904,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         private static string RoleText(string role) =>
             ShyftUi.RoleLabel(role == RoleHead ? "DeptHead" : role);
 
-        // Meets the password rules in Program.cs: 8+ characters,
-        // upper case, lower case and a digit.
-        private static string TemporaryPassword() =>
-            "Shyft" + RandomNumberGenerator.GetInt32(100000, 1000000);
+        // Every account the Admin creates starts with this password.
+        private const string DefaultPassword = "12345";
 
         // =====================================================
         // GENERATE EMPLOYEE ID

@@ -73,8 +73,71 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 DateFiled = r.DateFiled
             }).ToList();
 
-            SetShellData(employee);
+            // Overtime and undertime are listed too (one "My Requests" page).
+            var center = new Services.RequestCenter(_db, _userManager);
+            foreach (var r in (await center.LoadAsync(new[] { employee.Id }))
+                         .Where(r => r.Kind != Services.Rules.RequestRules.Leave))
+            {
+                model.Add(new LeaveRequestListItem
+                {
+                    Id = r.Id,
+                    Kind = r.Kind,
+                    LeaveType = r.Title,
+                    WhenText = r.When,
+                    LengthText = r.Length,
+                    StartDate = r.From,
+                    EndDate = r.To,
+                    Reason = r.Reason,
+                    Status = r.Status,
+                    DateFiled = r.Filed
+                });
+            }
+            model = model.OrderByDescending(r => r.DateFiled).ToList();
+
+            await SetShellDataAsync(employee);
             return View(model);
+        }
+
+        // GET: /LeaveRequest/Edit/5  (only a request a reviewer returned)
+        public async Task<IActionResult> Edit(int id)
+        {
+            var employee = await GetCurrentEmployeeAsync();
+            if (employee == null) return Forbid();
+
+            var request = await _db.LeaveRequests
+                .FirstOrDefaultAsync(r => r.Id == id && r.EmployeeId == employee.Id);
+
+            if (request == null || request.Status != LeaveStatus.Returned)
+            {
+                TempData["Error"] = "Only a returned request can be edited.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var model = new LeaveRequestFormViewModel
+            {
+                EditId = request.Id,
+                LeaveTypeId = request.LeaveTypeId,
+                StartDate = request.StartDate,
+                EndDate = request.EndDate,
+                Reason = request.Reason
+            };
+            await FillFormDataAsync(model, employee);
+
+            // What the reviewer asked to change (latest "Returned" entry for this request).
+            var tag = Services.RequestCenter.Tag("Leave", request.Id);
+            var returned = await _db.ActivityLogs
+                .Where(l => l.Action == "Leave Returned" && l.Description.Contains(tag))
+                .OrderByDescending(l => l.CreatedAt)
+                .FirstOrDefaultAsync();
+            if (returned != null)
+            {
+                var text = Services.RequestCenter.Untag(returned.Description);
+                var at = text.IndexOf("Remarks: ", StringComparison.Ordinal);
+                model.ReturnNote = $"{returned.PerformedBy}: {(at >= 0 ? text[(at + 9)..] : text)}";
+            }
+
+            await SetShellDataAsync(employee);
+            return View("Create", model);
         }
 
         // GET: /LeaveRequest/Create
@@ -90,17 +153,31 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             };
             await FillFormDataAsync(model, employee);
 
-            SetShellData(employee);
+            await SetShellDataAsync(employee);
             return View(model);
         }
 
-        // POST: /LeaveRequest/Create
+        // POST: /LeaveRequest/Create  (also saves an edited Returned request: EditId)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(LeaveRequestFormViewModel model)
         {
             var employee = await GetCurrentEmployeeAsync();
             if (employee == null) return Forbid();
+
+            LeaveRequest? editing = null;
+            if (model.EditId is int editId)
+            {
+                editing = await _db.LeaveRequests
+                    .FirstOrDefaultAsync(r => r.Id == editId && r.EmployeeId == employee.Id);
+
+                if (editing == null || editing.Status != LeaveStatus.Returned)
+                {
+                    TempData["Error"] = "This request can no longer be edited.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+            var editingId = editing?.Id ?? 0;
 
             model.Reason = (model.Reason ?? string.Empty).Trim();
             if (model.Reason.Length == 0)
@@ -134,6 +211,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 // No two open or approved leave requests may share a day.
                 var clash = await _db.LeaveRequests
                     .Where(r => r.EmployeeId == employee.Id
+                        && r.Id != editingId
                         && (r.Status == LeaveStatus.PendingHead
                             || r.Status == LeaveStatus.PendingHR
                             || r.Status == LeaveStatus.Returned
@@ -157,6 +235,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 // requests are held so the employee can't over-book.
                 var balance = await GetOrCreateBalanceAsync(employee.Id, leaveType);
                 var held = await PendingDaysAsync(employee.Id, leaveType.Id);
+                if (editing != null && editing.LeaveTypeId == leaveType.Id)
+                    held -= DaysBetween(editing.StartDate, editing.EndDate);
                 var available = balance.TotalDays - balance.UsedDays - held;
                 var requested = DaysBetween(start, end);
 
@@ -170,11 +250,36 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (!ModelState.IsValid)
             {
                 await FillFormDataAsync(model, employee);
-                SetShellData(employee);
+                await SetShellDataAsync(employee);
                 return View(model);
             }
 
             var route = await RouteForAsync(employee);
+            var fullName = $"{employee.FirstName} {employee.LastName}";
+
+            if (editing != null)
+            {
+                // Resubmitting: same request, new details, back to the first reviewer.
+                editing.LeaveTypeId = leaveType!.Id;
+                editing.StartDate = start;
+                editing.EndDate = end;
+                editing.Reason = model.Reason;
+                editing.Status = route.Status;
+
+                _db.ActivityLogs.Add(new ActivityLog
+                {
+                    Action = "Leave Resubmitted",
+                    Description = $"{fullName} edited and resubmitted {leaveType.LeaveName} for {start:MMM d} – {end:MMM d, yyyy}. {route.Note}".Trim()
+                                  + " " + Services.RequestCenter.Tag("Leave", editing.Id),
+                    PerformedBy = fullName
+                });
+                await _db.SaveChangesAsync();
+
+                TempData["Success"] = route.Status == LeaveStatus.PendingHead
+                    ? $"Request #{editing.Id} resubmitted. It's waiting for {route.ReviewerName} to review."
+                    : $"Request #{editing.Id} resubmitted. It went straight to HR.";
+                return RedirectToAction(nameof(Index));
+            }
 
             var request = new LeaveRequest
             {
@@ -187,12 +292,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 DateFiled = DateTime.Now
             };
             _db.LeaveRequests.Add(request);
+            await _db.SaveChangesAsync();   // gives the request its id for the log tag
 
-            var fullName = $"{employee.FirstName} {employee.LastName}";
             _db.ActivityLogs.Add(new ActivityLog
             {
                 Action = "Leave Request Submitted",
-                Description = $"{fullName} filed {leaveType.LeaveName} for {start:MMM d} – {end:MMM d, yyyy}. {route.Note}".Trim(),
+                Description = $"{fullName} filed {leaveType.LeaveName} for {start:MMM d} – {end:MMM d, yyyy}. {route.Note}".Trim()
+                              + " " + Services.RequestCenter.Tag("Leave", request.Id),
                 PerformedBy = fullName
             });
 
@@ -228,7 +334,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             _db.ActivityLogs.Add(new ActivityLog
             {
                 Action = "Leave Request Cancelled",
-                Description = $"{fullName} cancelled leave request #{request.Id}.",
+                Description = $"{fullName} cancelled leave request #{request.Id}. " + Services.RequestCenter.Tag("Leave", request.Id),
                 PerformedBy = fullName
             });
             await _db.SaveChangesAsync();
@@ -355,6 +461,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // Name, role and department for the sidebar and top bar.
+        private async Task SetShellDataAsync(Employee employee)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user != null)
+            {
+                ViewData["Shell"] = await new Services.NotificationCenter(_db, _userManager).ShellFor(user, "my-requests");
+                return;
+            }
+            SetShellData(employee);
+        }
+
         private void SetShellData(Employee employee)
         {
             var role = User.IsInRole("HR") ? "HR"

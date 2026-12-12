@@ -28,6 +28,8 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
     // One request in a list or table.
     public class RequestRowModel
     {
+        // Leave | Overtime | Undertime (the real pages need it: each kind has its own table and ids).
+        public string Kind { get; set; } = "Leave";
         public int Id { get; set; }
         public string OwnerName { get; set; } = "";
         public string OwnerDept { get; set; } = "";

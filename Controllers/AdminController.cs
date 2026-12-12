@@ -113,7 +113,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 {
                     Actor = "System",
                     RoleLabel = "Activity",
-                    Text = a.Action + ": " + a.Description,
+                    Text = a.Action + ": " + RequestCenter.Untag(a.Description),
                     Ago = "Recent activity",
                     Status = ""
                 }).ToList()

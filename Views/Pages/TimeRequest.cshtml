@@ -6,6 +6,8 @@
     ViewData["Title"] = title;
     var today = DateTime.Today.ToString("yyyy-MM-dd");
     string T(TimeSpan? t) => t.HasValue ? t.Value.ToString(@"hh\:mm") : "";
+    var preview = (ViewData["Shell"] as Employee_Leave_and_Overtime_Management_System.ViewModel.ShellModel)?.Preview ?? true;
+    var listUrl = preview ? "/Preview/Index" : "/LeaveRequest/Index";
 }
 
 <div class="page-head">
@@ -13,10 +15,10 @@
         <h2>@title</h2>
         <p>@(editing ? "Saving sends it for review again. " : "")@Model.RouteNote</p>
     </div>
-    <a href="/Preview/Index" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")My Requests</a>
+    <a href="@listUrl" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")My Requests</a>
 </div>
 
-<form method="post" action="/Preview/@Model.Kind" class="card request-card" novalidate>
+<form method="post" action="@(preview ? "/Preview" : "/Requests")/@Model.Kind" class="card request-card" novalidate>
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="Kind" />
     @if (editing)
@@ -59,7 +61,7 @@
     </div>
 
     <div class="form-actions">
-        <a href="/Preview/Index" class="btn btn-outline-plain">Cancel</a>
+        <a href="@listUrl" class="btn btn-outline-plain">Cancel</a>
         <button type="submit" class="btn btn-primary">@(editing ? "Resubmit Request" : "Submit Request")</button>
     </div>
 </form>

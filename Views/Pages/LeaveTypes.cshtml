@@ -2,6 +2,7 @@
 @{
     Layout = "_ShyftLayout";
     ViewData["Title"] = "Leave Types";
+    var baseUrl = ((ViewData["Shell"] as Employee_Leave_and_Overtime_Management_System.ViewModel.ShellModel)?.Preview ?? true) ? "/Preview" : "/HR";
 }
 
 <div class="page-head">
@@ -51,7 +52,7 @@
 
 <section class="card panel">
     <h3 class="subhead" style="margin:0">Add a leave type</h3>
-    <form class="form-inline" method="post" action="/Preview/LeaveTypes" novalidate>
+    <form class="form-inline" method="post" action="@baseUrl/LeaveTypes" novalidate>
         @Html.AntiForgeryToken()
         <div class="field">
             <label for="lt-name">Name</label>
@@ -70,7 +71,7 @@
 {
     @* ---------- Edit ---------- *@
     <div class="modal-backdrop" id="edit-lt-@t.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="elt-@t.Id" method="post" action="/Preview/EditLeaveType/@t.Id" novalidate>
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="elt-@t.Id" method="post" action="@baseUrl/EditLeaveType/@t.Id" novalidate>
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>
@@ -96,7 +97,7 @@
 
     @* ---------- Delete (only a type nobody has filed or used) ---------- *@
     <div class="modal-backdrop" id="del-lt-@t.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dlt-@t.Id" method="post" action="/Preview/DeleteLeaveType/@t.Id">
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dlt-@t.Id" method="post" action="@baseUrl/DeleteLeaveType/@t.Id">
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>

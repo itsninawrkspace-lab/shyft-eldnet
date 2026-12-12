@@ -34,7 +34,7 @@
 
 <div class="two-col">
     <section class="card panel panel-wide" aria-labelledby="wr">
-        <div class="panel-head"><h2 id="wr">Waiting for My Review</h2><a href="@(preview ? "/Preview/Reviews" : "#")" class="linklike">View All</a></div>
+        <div class="panel-head"><h2 id="wr">Waiting for My Review</h2><a href="@(preview ? "/Preview/Reviews" : "/DepartmentHead/Reviews")" class="linklike">View All</a></div>
         <ul class="list">
             @if (!Model.Queue.Any())
             {

@@ -33,15 +33,15 @@
     // Pages that exist so far. The rest open a "not built yet" page in the preview.
     string UrlFor(string key) => key switch
     {
-        "dashboard" => preview ? "/Preview/Dashboard" : shell.Role switch { "Admin" => "/Admin/Index", "HR" => "/HR/Index", _ => "/Dashboard/Index" },
+        "dashboard" => preview ? "/Preview/Dashboard" : shell.Role switch { "Admin" => "/Admin/Index", "HR" => "/HR/Index", "DeptHead" => "/DepartmentHead/Index", _ => "/Dashboard/Index" },
         "my-requests" => preview ? "/Preview/Index" : "/LeaveRequest/Index",
         "profile" => preview ? "/Preview/Profile" : "/Me/Profile",
-        "reviews" => preview ? "/Preview/Reviews" : "#",
-        "team" => preview ? "/Preview/Team" : "#",
+        "reviews" => preview ? "/Preview/Reviews" : "/DepartmentHead/Reviews",
+        "team" => preview ? "/Preview/Team" : "/DepartmentHead/Team",
         "hr-requests" => preview ? "/Preview/HrRequests" : "/HR/Requests",
-        "employees" => preview ? "/Preview/Employees" : "#",
-        "leave-types" => preview ? "/Preview/LeaveTypes" : "#",
-        "reports" => preview ? "/Preview/Reports" : "#",
+        "employees" => preview ? "/Preview/Employees" : "/HR/Employees",
+        "leave-types" => preview ? "/Preview/LeaveTypes" : "/HR/LeaveTypes",
+        "reports" => preview ? "/Preview/Reports" : "/HR/Reports",
         "notifications" => preview ? "/Preview/Notifications" : "/Me/Notifications",
         "balance" => preview ? "/Preview/Balance" : "/Me/Balance",
         "accounts" => preview ? "/Preview/Accounts" : "/Admin/UserAccounts",

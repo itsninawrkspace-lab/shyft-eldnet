@@ -3,6 +3,10 @@
     Layout = "_ShyftLayout";
     ViewData["Title"] = $"Request #{Model.Id}";
     var shortStatus = ShyftUi.ShortStatus(Model.Status);
+    var preview = (ViewData["Shell"] as Employee_Leave_and_Overtime_Management_System.ViewModel.ShellModel)?.Preview ?? true;
+    var editUrl = preview ? $"/Preview/Edit/{Model.Id}" : $"/Requests/Edit/{Model.Id}?kind={Model.Kind}";
+    var selfUrl = preview ? $"/Preview/Details/{Model.Id}" : $"/Requests/Details/{Model.Id}?kind={Model.Kind}";
+    var cancelUrl = (preview ? $"/Preview/Cancel/{Model.Id}?" : $"/Requests/Cancel/{Model.Id}?kind={Model.Kind}&") + "back=" + Uri.EscapeDataString(selfUrl);
 }
 
 <div class="page-head">
@@ -14,7 +18,7 @@
         <a href="@Model.BackUrl" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")@Model.BackLabel</a>
         @if (Model.CanEdit)
         {
-            <a href="/Preview/Edit/@Model.Id" class="btn btn-primary">Edit &amp; Resubmit</a>
+            <a href="@editUrl" class="btn btn-primary">Edit &amp; Resubmit</a>
         }
         @if (Model.CanCancel)
         {
@@ -84,7 +88,7 @@
 @if (Model.CanCancel)
 {
     <div class="modal-backdrop" id="cancel-@Model.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cn-@Model.Id" method="post" action="/Preview/Cancel/@Model.Id?back=@Uri.EscapeDataString("/Preview/Details/" + Model.Id)">
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cn-@Model.Id" method="post" action="@cancelUrl">
             @Html.AntiForgeryToken()
             <div class="modal-head">
                 <div>

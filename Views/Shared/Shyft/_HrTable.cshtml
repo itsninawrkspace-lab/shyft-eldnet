@@ -5,8 +5,8 @@
     var baseUrl = ViewData["DecideUrl"] as string ?? "/Preview/Decide";
     var back = Uri.EscapeDataString(Context.Request.Path + Context.Request.QueryString);
     var empty = ViewData["Empty"] as string ?? "No requests are waiting for HR.";
-    string Dialog(int id, string mode, string title, string sub, string label, string placeholder, string confirm, bool danger, bool required) =>
-        System.Text.Json.JsonSerializer.Serialize(new { url = $"{baseUrl}/{id}?mode={mode}&back={back}", title, sub, label, placeholder, confirm, danger, required });
+    string Dialog(int id, string kind, string mode, string title, string sub, string label, string placeholder, string confirm, bool danger, bool required) =>
+        System.Text.Json.JsonSerializer.Serialize(new { url = $"{baseUrl}/{id}?kind={kind}&mode={mode}&back={back}", title, sub, label, placeholder, confirm, danger, required });
 }
 @if (!Model.Any())
 {
@@ -32,7 +32,7 @@ else
                             }
                             else
                             {
-                                <span class="row-link">@r.OwnerName</span>
+                                <a class="row-link" href="/Requests/Details/@r.Id?kind=@r.Kind">@r.OwnerName</a>
                             }
                             <span class="muted xsmall block">@r.OwnerDept · #@r.Id</span>
                         </td>
@@ -54,11 +54,11 @@ else
                             {
                                 <div class="actions">
                                     <button type="button" class="btn btn-primary btn-sm"
-                                            data-dialog="@Dialog(r.Id, "hr-approve", "Approve Request", r.DeductNote ?? "This is the final decision.", "Remarks", "e.g. Enjoy your leave", "Approve", false, false)">Approve</button>
+                                            data-dialog="@Dialog(r.Id, r.Kind, "hr-approve", "Approve Request", r.DeductNote ?? "This is the final decision.", "Remarks", "e.g. Enjoy your leave", "Approve", false, false)">Approve</button>
                                     <button type="button" class="btn btn-outline-plain btn-sm"
-                                            data-dialog="@Dialog(r.Id, "hr-return", "Return for Revision", "The employee can edit and resubmit.", "What needs to change?", "e.g. Attach a medical certificate", "Return Request", false, true)">Return</button>
+                                            data-dialog="@Dialog(r.Id, r.Kind, "hr-return", "Return for Revision", "The employee can edit and resubmit.", "What needs to change?", "e.g. Attach a medical certificate", "Return Request", false, true)">Return</button>
                                     <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text"
-                                            data-dialog="@Dialog(r.Id, "hr-reject", "Reject Request", "This is the final decision.", "Reason for rejection", "e.g. Not enough staff during year-end closing", "Reject", true, true)">Reject</button>
+                                            data-dialog="@Dialog(r.Id, r.Kind, "hr-reject", "Reject Request", "This is the final decision.", "Reason for rejection", "e.g. Not enough staff during year-end closing", "Reject", true, true)">Reject</button>
                                 </div>
                             }
                             else if (waitingForHr)

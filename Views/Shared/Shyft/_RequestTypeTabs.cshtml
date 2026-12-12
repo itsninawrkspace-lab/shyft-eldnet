@@ -4,9 +4,11 @@
 @using Employee_Leave_and_Overtime_Management_System.ViewModel
 @{
     var preview = (ViewData["Shell"] as ShellModel)?.Preview == true;
-    var kinds = new[] { ("Leave", "/Preview/Create"), ("Overtime", "/Preview/Overtime"), ("Undertime", "/Preview/Undertime") };
+    var kinds = preview
+        ? new[] { ("Leave", "/Preview/Create"), ("Overtime", "/Preview/Overtime"), ("Undertime", "/Preview/Undertime") }
+        : new[] { ("Leave", "/LeaveRequest/Create"), ("Overtime", "/Requests/Overtime"), ("Undertime", "/Requests/Undertime") };
 }
-@if (preview)
+@if (true)
 {
     <nav class="type-tabs" aria-label="Request type">
         @foreach (var (kind, url) in kinds)

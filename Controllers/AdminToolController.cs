@@ -117,7 +117,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                         RoleLabel = l.Action == "New Account Registration"
                             ? "New sign-up"
                             : KindOf(l.Action) == "Account" ? "System Administrator" : "",
-                        Text = l.Description,
+                        Text = Services.RequestCenter.Untag(l.Description),
                         Status = StatusOf(l.Action),
                         Kind = KindOf(l.Action)
                     })
@@ -144,7 +144,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // Account and department changes are "Account"; leave/overtime decisions are "Request".
         private static string KindOf(string action)
         {
-            string[] accountWords = { "Account", "Registration", "Role", "Department", "Head", "Setting" };
+            // "Head Assigned" is an account change; leave/overtime/undertime entries are requests.
+            if (action.StartsWith("Leave") || action.StartsWith("Overtime") || action.StartsWith("Undertime"))
+                return "Request";
+            string[] accountWords = { "Account", "Registration", "Role", "Department", "Head", "Setting", "Contact", "Employee IDs" };
             return accountWords.Any(w => action.Contains(w, StringComparison.OrdinalIgnoreCase))
                 ? "Account"
                 : "Request";
@@ -159,6 +162,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             "Registration Declined" => "Rejected",
             "New Account Registration" => "Pending",
             "Department Added" or "Head Removed" => "Needs head",
+            _ when action.EndsWith(" Approved") => "Approved",
+            _ when action.EndsWith(" Rejected") || action.EndsWith(" Not Recommended") => "Rejected",
+            _ when action.EndsWith(" Returned") => "Returned",
+            _ when action.EndsWith(" Recommended") => "Recommended",
+            _ when action.EndsWith(" Submitted") || action.EndsWith(" Resubmitted") => "Pending",
+            _ when action.EndsWith(" Cancelled") => "Cancelled",
             _ => null
         };
 

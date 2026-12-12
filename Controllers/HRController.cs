@@ -1,7 +1,7 @@
 using Employee_Leave_and_Overtime_Management_System.Helpers;
 using Employee_Leave_and_Overtime_Management_System.Models;
-using Employee_Leave_and_Overtime_Management_System.Models.Request;
 using Employee_Leave_and_Overtime_Management_System.Services;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using EmploymentLeaveAndOvertimeManagement.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -12,9 +12,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Employee_Leave_and_Overtime_Management_System.Controllers
 {
     // HR Personnel pages (new dark design, real database):
-    //   /HR/Index      HR dashboard   (Views/Dashboards/HR.cshtml)
-    //   /HR/Requests   Requests list  (Views/Pages/HrRequests.cshtml)
-    //   /HR/Decide/5   Approve / Return / Reject a leave request (final decision)
+    //   /HR/Index           dashboard                 (Views/Dashboards/HR.cshtml)
+    //   /HR/Requests        all requests, by status   (Views/Pages/HrRequests.cshtml)
+    //   /HR/Decide/5        final decision: Approve / Return / Reject (leave, overtime, undertime)
+    //   /HR/Employees       employees and leave credits, Adjust Credits
+    //   /HR/LeaveTypes      add / edit / delete leave types
+    //   /HR/Reports         yearly leave report
     // Log in sends HR users to /HR/Index.
     [Authorize(Roles = "HR")]
     public class HRController : Controller
@@ -30,6 +33,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             _db = db;
         }
 
+        private RequestCenter Requests_ => new(_db, _userManager);
+
         // =====================================================
         // DASHBOARD
         // =====================================================
@@ -39,36 +44,32 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
 
-            var me = await MyEmployeeId(user);
+            var center = Requests_;
+            var me = (await center.EmployeeOfAsync(user))?.Id;
             var today = DateTime.Today;
             var monthStart = new DateTime(today.Year, today.Month, 1);
 
-            // Staff = employee records whose account is active (Admins have none).
-            var staffCount = await _db.Employees
-                .CountAsync(e => e.ApplicationUser != null && e.ApplicationUser.IsActive);
-
-            var queue = await _db.LeaveRequests
-                .Include(r => r.Employee).ThenInclude(e => e!.Department)
-                .Include(r => r.LeaveType)
-                .Where(r => r.Status == LeaveStatus.PendingHR)
-                .OrderBy(r => r.DateFiled)
-                .ToListAsync();
+            var all = await center.LoadAsync();
+            var recs = await center.RecommendationsAsync();
+            var queue = all.Where(r => r.Status == LeaveStatus.PendingHR).OrderBy(r => r.Filed).ToList();
 
             var model = new HrDashModel
             {
-                TotalEmployees = staffCount,
+                TotalEmployees = await _db.Employees
+                    .CountAsync(e => e.ApplicationUser != null && e.ApplicationUser.IsActive),
 
-                OnLeaveToday = await _db.LeaveRequests.CountAsync(r =>
-                    r.Status == LeaveStatus.Approved &&
-                    r.StartDate.Date <= today && r.EndDate.Date >= today),
+                OnLeaveToday = all.Count(r => r.Kind == RequestRules.Leave &&
+                                              r.Status == LeaveStatus.Approved &&
+                                              r.From <= today && r.To >= today),
 
                 PendingHr = queue.Count,
 
-                // Each HR approval is written to the Activity Log.
+                // Every approval is written to the Activity Log.
                 ApprovedThisMonth = await _db.ActivityLogs.CountAsync(l =>
-                    l.Action == "Leave Approved" && l.CreatedAt >= monthStart),
+                    (l.Action == "Leave Approved" || l.Action == "Overtime Approved" || l.Action == "Undertime Approved") &&
+                    l.CreatedAt >= monthStart),
 
-                Queue = queue.Take(4).Select(r => Row(r, me)).ToList(),
+                Queue = queue.Take(4).Select(r => center.Row(r, me, recs)).ToList(),
 
                 Activity = (await _db.ActivityLogs
                         .Where(l => l.Action.StartsWith("Leave") ||
@@ -80,13 +81,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     .Select(l => new ActivityModel
                     {
                         Actor = l.PerformedBy,
-                        Text = l.Description,
+                        Text = RequestCenter.Untag(l.Description),
                         Ago = ShyftUi.Ago(l.CreatedAt),
                         Status = StatusOf(l.Action)
                     })
                     .ToList(),
 
-                Week = await WeekAsync()
+                Week = WeekFrom(all, "On leave this week")
             };
 
             ViewData["Shell"] = await Shell(user, "dashboard");
@@ -95,8 +96,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // =====================================================
-        // REQUESTS (tabs: Pending HR Review, With Dept Heads, Approved,
-        // Rejected, Returned, All)
+        // REQUESTS
         // =====================================================
 
         public async Task<IActionResult> Requests(string? tab)
@@ -104,17 +104,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
 
-            var me = await MyEmployeeId(user);
+            var center = Requests_;
+            var me = (await center.EmployeeOfAsync(user))?.Id;
+            var all = await center.LoadAsync();
+            var recs = await center.RecommendationsAsync();
 
-            var all = await _db.LeaveRequests
-                .Include(r => r.Employee).ThenInclude(e => e!.Department)
-                .Include(r => r.LeaveType)
-                .OrderByDescending(r => r.DateFiled)
-                .ToListAsync();
-
-            var groups = new List<(string Label, List<LeaveRequest> Rows)>
+            var groups = new List<(string Label, List<RequestCenter.Req> Rows)>
             {
-                ("Pending HR Review", all.Where(r => r.Status == LeaveStatus.PendingHR).Reverse().ToList()),
+                ("Pending HR Review", all.Where(r => r.Status == LeaveStatus.PendingHR).OrderBy(r => r.Filed).ToList()),
                 ("With Dept Heads", all.Where(r => r.Status == LeaveStatus.PendingHead).ToList()),
                 ("Approved", all.Where(r => r.Status == LeaveStatus.Approved).ToList()),
                 ("Rejected", all.Where(r => r.Status == LeaveStatus.Rejected).ToList()),
@@ -134,7 +131,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Selected = g.Label == chosen,
                     Url = "/HR/Requests?tab=" + Uri.EscapeDataString(g.Label)
                 }).ToList(),
-                Rows = groups.First(g => g.Label == chosen).Rows.Select(r => Row(r, me)).ToList()
+                Rows = groups.First(g => g.Label == chosen).Rows.Select(r => center.Row(r, me, recs)).ToList()
             };
 
             ViewData["Shell"] = await Shell(user, "hr-requests");
@@ -142,108 +139,390 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             return View("~/Views/Pages/HrRequests.cshtml", model);
         }
 
-        // =====================================================
-        // FINAL DECISION on a leave request
-        // POST /HR/Decide/{id}?mode=hr-approve|hr-return|hr-reject   (form field "why")
-        // =====================================================
-
+        // POST /HR/Decide/{id}?kind=Leave|Overtime|Undertime&mode=hr-approve|hr-return|hr-reject  (form field "why")
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Decide(int id, string mode, string? why, string? back)
+        public async Task<IActionResult> Decide(int id, string? kind, string mode, string? why, string? back)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
 
-            TempData["Toast"] = await DecideLeave(user, id, mode, (why ?? "").Trim());
+            TempData["Toast"] = mode.StartsWith("hr-")
+                ? await Requests_.DecideAsync(user, kind ?? RequestRules.Leave, id, mode, why)
+                : "Only HR can make the final decision.";
 
             return !string.IsNullOrEmpty(back) && Url.IsLocalUrl(back)
                 ? LocalRedirect(back)
                 : RedirectToAction(nameof(Index));
         }
 
-        private async Task<string> DecideLeave(ApplicationUser hr, int id, string mode, string why)
+        // =====================================================
+        // EMPLOYEES & LEAVE CREDITS
+        // =====================================================
+
+        public async Task<IActionResult> Employees()
         {
-            var request = await _db.LeaveRequests
-                .Include(r => r.Employee)
-                .Include(r => r.LeaveType)
-                .FirstOrDefaultAsync(r => r.Id == id);
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
 
-            if (request == null)
-                return "That request no longer exists.";
+            var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
+            var employees = await _db.Employees
+                .Include(e => e.Department)
+                .Include(e => e.ApplicationUser)
+                .Where(e => e.ApplicationUser != null)
+                .OrderBy(e => e.FirstName).ThenBy(e => e.LastName)
+                .ToListAsync();
+            var balances = await _db.LeaveBalances.ToListAsync();
 
-            if (request.Status != LeaveStatus.PendingHR)
-                return "That request isn’t waiting for HR anymore.";
-
-            if (request.Employee?.ApplicationUserId == hr.Id)
-                return "You can’t decide your own request. Another HR user has to.";
-
-            if (mode != "hr-approve" && why.Length == 0)
-                return "Add a short reason.";
-
-            var owner = $"{request.Employee?.FirstName} {request.Employee?.LastName}".Trim();
-            var type = request.LeaveType?.LeaveName ?? "Leave";
-            var days = LeaveDays(request.StartDate, request.EndDate);
-            var hrName = $"{hr.FirstName} {hr.LastName}".Trim();
-            string action, message;
-
-            switch (mode)
+            var model = new EmployeesPageModel
             {
-                case "hr-approve":
-                    // Credits are deducted only now, on approval.
-                    var balance = await _db.LeaveBalances.FirstOrDefaultAsync(b =>
-                        b.EmployeeId == request.EmployeeId && b.LeaveTypeId == request.LeaveTypeId);
+                LeaveTypes = types.Select(t => t.LeaveName).ToList()
+            };
 
-                    if (balance == null)
+            foreach (var e in employees)
+            {
+                var roles = await _userManager.GetRolesAsync(e.ApplicationUser!);
+                if (roles.Contains("Admin")) continue;
+
+                model.Employees.Add(new EmployeeCreditsModel
+                {
+                    Id = e.Id.ToString(),
+                    Name = $"{e.FirstName} {e.LastName}".Trim(),
+                    EmployeeId = e.ApplicationUser!.EmployeeNumber ?? "—",
+                    Position = e.Position ?? "",
+                    Department = e.Department?.DepartmentName ?? "—",
+                    RoleLabel = ShyftUi.RoleLabel(NotificationCenter.ShellRole(roles)),
+                    Active = e.ApplicationUser.IsActive,
+                    Credits = types.Select(t =>
                     {
-                        balance = new LeaveBalance
+                        var b = balances.FirstOrDefault(x => x.EmployeeId == e.Id && x.LeaveTypeId == t.Id);
+                        return new CreditModel
                         {
-                            EmployeeId = request.EmployeeId,
-                            LeaveTypeId = request.LeaveTypeId,
-                            TotalDays = request.LeaveType?.DefaultDays ?? 0,
-                            UsedDays = 0
+                            TypeId = t.Id,
+                            TypeName = t.LeaveName,
+                            Total = b?.TotalDays ?? t.DefaultDays,
+                            Used = b?.UsedDays ?? 0
                         };
-                        _db.LeaveBalances.Add(balance);
-                    }
-
-                    if (balance.TotalDays - balance.UsedDays < days)
-                        return $"{owner} has only {balance.TotalDays - balance.UsedDays:0.#} {type} day(s) left, but this request needs {days}. Return or reject it instead.";
-
-                    balance.UsedDays += days;
-                    request.Status = LeaveStatus.Approved;
-                    action = "Leave Approved";
-                    message = $"Approved. {days} {type} day(s) deducted from {owner}.";
-                    break;
-
-                case "hr-return":
-                    request.Status = LeaveStatus.Returned;
-                    action = "Leave Returned";
-                    message = $"Returned to {owner} for revision.";
-                    break;
-
-                case "hr-reject":
-                    request.Status = LeaveStatus.Rejected;
-                    action = "Leave Rejected";
-                    message = $"{owner}'s request was rejected. No credits were deducted.";
-                    break;
-
-                default:
-                    return "Unknown action.";
+                    }).ToList()
+                });
             }
 
-            var text = $"{action.Replace("Leave ", "")} {owner}'s {type} request #{request.Id} " +
-                       $"({request.StartDate:MMM d} – {request.EndDate:MMM d})" +
-                       (why.Length > 0 ? $". Remarks: {why}" : "");
+            ViewData["Shell"] = await Shell(user, "employees");
+            return View("~/Views/Pages/Employees.cshtml", model);
+        }
 
-            _db.ActivityLogs.Add(new ActivityLog
+        // POST /HR/Credits/{id}   totals[typeId] = new yearly credits
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Credits(int id, Dictionary<int, decimal> totals)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var employee = await _db.Employees.FirstOrDefaultAsync(e => e.Id == id);
+
+            if (employee == null)
             {
-                Action = action,
-                Description = text.Length > 500 ? text[..497] + "..." : text,
-                PerformedBy = hrName,
-                CreatedAt = DateTime.Now
-            });
+                TempData["Error"] = "That employee no longer exists.";
+                return RedirectToAction(nameof(Employees));
+            }
+
+            var types = await _db.LeaveTypes.ToListAsync();
+            var balances = await _db.LeaveBalances.Where(b => b.EmployeeId == id).ToListAsync();
+            var changes = new List<string>();
+
+            // Check everything first, so nothing is half saved.
+            foreach (var (typeId, total) in totals)
+            {
+                var type = types.FirstOrDefault(t => t.Id == typeId);
+                if (type == null) continue;
+
+                var used = balances.FirstOrDefault(b => b.LeaveTypeId == typeId)?.UsedDays ?? 0;
+
+                if (AdminRules.CheckCredits(type.LeaveName, total, used) is string error)
+                {
+                    TempData["Error"] = error;
+                    return RedirectToAction(nameof(Employees));
+                }
+            }
+
+            foreach (var (typeId, total) in totals)
+            {
+                var type = types.FirstOrDefault(t => t.Id == typeId);
+                if (type == null) continue;
+
+                var balance = balances.FirstOrDefault(b => b.LeaveTypeId == typeId);
+
+                if (balance == null)
+                {
+                    balance = new LeaveBalance { EmployeeId = id, LeaveTypeId = typeId, TotalDays = type.DefaultDays, UsedDays = 0 };
+                    _db.LeaveBalances.Add(balance);
+                }
+
+                if (balance.TotalDays != total)
+                {
+                    changes.Add($"{type.LeaveName} {balance.TotalDays:0.#} → {total:0.#}");
+                    balance.TotalDays = total;
+                }
+            }
+
+            var name = $"{employee.FirstName} {employee.LastName}".Trim();
+
+            if (changes.Count > 0)
+            {
+                _db.ActivityLogs.Add(new ActivityLog
+                {
+                    Action = "Leave Credits Adjusted",
+                    Description = $"Adjusted {name}'s leave credits: {string.Join(", ", changes)}",
+                    PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                    CreatedAt = DateTime.Now
+                });
+            }
 
             await _db.SaveChangesAsync();
-            return message;
+
+            TempData["Toast"] = changes.Count > 0 ? $"Credits saved for {name}." : "No changes to save.";
+            return RedirectToAction(nameof(Employees));
+        }
+
+        // =====================================================
+        // LEAVE TYPES
+        // =====================================================
+
+        public async Task<IActionResult> LeaveTypes()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            ViewData["Shell"] = await Shell(user, "leave-types");
+            return View("~/Views/Pages/LeaveTypes.cshtml", await BuildLeaveTypes());
+        }
+
+        private async Task<LeaveTypesPageModel> BuildLeaveTypes()
+        {
+            var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
+            var used = await _db.LeaveBalances
+                .GroupBy(b => b.LeaveTypeId)
+                .Select(g => new { g.Key, Used = g.Sum(b => b.UsedDays) })
+                .ToListAsync();
+            var filed = await _db.LeaveRequests
+                .GroupBy(r => r.LeaveTypeId)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            return new LeaveTypesPageModel
+            {
+                Types = types.Select(t => new LeaveTypeRowModel
+                {
+                    Id = t.Id,
+                    Name = t.LeaveName,
+                    DefaultDays = t.DefaultDays,
+                    UsedByAll = used.FirstOrDefault(u => u.Key == t.Id)?.Used ?? 0,
+                    RequestCount = filed.FirstOrDefault(f => f.Key == t.Id)?.Count ?? 0
+                }).ToList()
+            };
+        }
+
+        // POST /HR/LeaveTypes   (add)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [ActionName("LeaveTypes")]
+        public async Task<IActionResult> AddLeaveType(string? name, decimal? days)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            name = (name ?? "").Trim();
+            var names = await _db.LeaveTypes.Select(t => t.LeaveName).ToListAsync();
+            var error = AdminRules.CheckName(name, names, "leave type") ?? AdminRules.CheckDefaultDays(days);
+
+            if (error != null)
+            {
+                var model = await BuildLeaveTypes();
+                model.NewName = name;
+                model.NewDays = days;
+                model.Error = error;
+
+                ViewData["Shell"] = await Shell(user, "leave-types");
+                return View("~/Views/Pages/LeaveTypes.cshtml", model);
+            }
+
+            _db.LeaveTypes.Add(new LeaveType { LeaveName = name, DefaultDays = days!.Value });
+            Log(user, "Leave Type Added", $"Added leave type {name} ({days:0.#} days)");
+            await _db.SaveChangesAsync();
+
+            TempData["Toast"] = $"{name} added. Every employee starts with {days:0.#} day(s).";
+            return RedirectToAction(nameof(LeaveTypes));
+        }
+
+        // POST /HR/EditLeaveType/{id}
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditLeaveType(int id, string? name, decimal? days)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var type = await _db.LeaveTypes.FirstOrDefaultAsync(t => t.Id == id);
+
+            if (type == null)
+            {
+                TempData["Error"] = "That leave type no longer exists.";
+                return RedirectToAction(nameof(LeaveTypes));
+            }
+
+            name = (name ?? "").Trim();
+            var others = await _db.LeaveTypes.Where(t => t.Id != id).Select(t => t.LeaveName).ToListAsync();
+            var error = AdminRules.CheckName(name, others, "leave type") ?? AdminRules.CheckDefaultDays(days);
+
+            if (error != null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(LeaveTypes));
+            }
+
+            // Employees still on the old default move to the new one.
+            var moved = 0;
+
+            foreach (var b in await _db.LeaveBalances.Where(b => b.LeaveTypeId == id).ToListAsync())
+            {
+                if (AdminRules.NewTotalAfterDefaultChange(type.DefaultDays, days!.Value, b.TotalDays, b.UsedDays) is decimal newTotal)
+                {
+                    b.TotalDays = newTotal;
+                    moved++;
+                }
+            }
+
+            var what = type.LeaveName == name ? name : $"{type.LeaveName} to {name}";
+            type.LeaveName = name;
+            type.DefaultDays = days!.Value;
+
+            Log(user, "Leave Type Edited", $"Edited leave type {what} ({days:0.#} days)");
+            await _db.SaveChangesAsync();
+
+            TempData["Toast"] = $"{name} saved." + (moved > 0 ? $" {moved} employee(s) on the default now have {days:0.#} days." : "");
+            return RedirectToAction(nameof(LeaveTypes));
+        }
+
+        // POST /HR/DeleteLeaveType/{id}   (only a type nobody has filed or used)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteLeaveType(int id)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var type = await _db.LeaveTypes.FirstOrDefaultAsync(t => t.Id == id);
+
+            if (type == null)
+            {
+                TempData["Error"] = "That leave type no longer exists.";
+                return RedirectToAction(nameof(LeaveTypes));
+            }
+
+            var blocked = AdminRules.CheckDeleteLeaveType(type.LeaveName,
+                await _db.LeaveRequests.CountAsync(r => r.LeaveTypeId == id),
+                await _db.LeaveBalances.AnyAsync(b => b.LeaveTypeId == id && b.UsedDays > 0));
+
+            if (blocked != null)
+            {
+                TempData["Error"] = blocked;
+                return RedirectToAction(nameof(LeaveTypes));
+            }
+
+            _db.LeaveBalances.RemoveRange(await _db.LeaveBalances.Where(b => b.LeaveTypeId == id).ToListAsync());
+            _db.LeaveTypes.Remove(type);
+            Log(user, "Leave Type Deleted", $"Deleted leave type {type.LeaveName}");
+            await _db.SaveChangesAsync();
+
+            TempData["Toast"] = $"{type.LeaveName} deleted.";
+            return RedirectToAction(nameof(LeaveTypes));
+        }
+
+        // =====================================================
+        // REPORTS
+        // =====================================================
+
+        public async Task<IActionResult> Reports()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var today = DateTime.Today;
+            var all = await Requests_.LoadAsync();
+            var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
+            var balances = await _db.LeaveBalances.ToListAsync();
+            var departments = await _db.Departments.OrderBy(d => d.DepartmentName).ToListAsync();
+
+            // Staff = active accounts with an employee record (not the Admin).
+            var staff = new List<Employee>();
+            foreach (var e in await _db.Employees.Include(e => e.ApplicationUser)
+                         .Where(e => e.ApplicationUser != null && e.ApplicationUser.IsActive).ToListAsync())
+            {
+                if (!await _userManager.IsInRoleAsync(e.ApplicationUser!, "Admin"))
+                    staff.Add(e);
+            }
+
+            var staffIds = staff.Select(e => e.Id).ToHashSet();
+            var approved = all.Count(r => r.Status == LeaveStatus.Approved);
+            var rejected = all.Count(r => r.Status == LeaveStatus.Rejected);
+
+            decimal Total(int employeeId, LeaveType t) =>
+                balances.FirstOrDefault(b => b.EmployeeId == employeeId && b.LeaveTypeId == t.Id)?.TotalDays ?? t.DefaultDays;
+            decimal Used(int employeeId, int typeId) =>
+                balances.FirstOrDefault(b => b.EmployeeId == employeeId && b.LeaveTypeId == typeId)?.UsedDays ?? 0;
+
+            var model = new HrReportsModel
+            {
+                Year = today.Year,
+                GeneratedAt = DateTime.Now,
+                Employees = staff.Count,
+                TotalRequests = all.Count,
+                Approved = approved,
+                Rejected = rejected,
+                Open = all.Count(r => RequestRules.IsOpen(r.Status)),
+                ApprovalRate = approved + rejected == 0 ? 0 : (int)Math.Round(100.0 * approved / (approved + rejected)),
+                OvertimeHours = all.Where(r => r.Kind == RequestRules.Overtime && r.Status == LeaveStatus.Approved).Sum(r => r.Hours),
+                UndertimeHours = all.Where(r => r.Kind == RequestRules.Undertime && r.Status == LeaveStatus.Approved).Sum(r => r.Hours),
+
+                ByType = types.Select(t => new TypeReportRow
+                {
+                    Name = t.LeaveName,
+                    Credits = staff.Sum(e => Total(e.Id, t)),
+                    Used = staff.Sum(e => Used(e.Id, t.Id)),
+                    Pending = all.Where(r => r.Kind == RequestRules.Leave && r.LeaveTypeId == t.Id &&
+                                             staffIds.Contains(r.Employee.Id) &&
+                                             (r.Status == LeaveStatus.PendingHead || r.Status == LeaveStatus.PendingHR))
+                                 .Sum(r => r.Days)
+                }).ToList(),
+
+                ByDept = departments.Select(d =>
+                {
+                    var members = staff.Where(e => e.DepartmentId == d.Id).ToList();
+                    var ids = members.Select(e => e.Id).ToHashSet();
+                    var head = members.FirstOrDefault(e => e.Position == RequestCenter.HeadPosition);
+
+                    return new DeptReportRow
+                    {
+                        Name = d.DepartmentName,
+                        Head = head == null ? "—" : $"{head.FirstName} {head.LastName}".Trim(),
+                        Employees = members.Count,
+                        DaysUsed = members.Sum(e => types.Sum(t => Used(e.Id, t.Id))),
+                        Approved = all.Count(r => ids.Contains(r.Employee.Id) && r.Status == LeaveStatus.Approved),
+                        Pending = all.Count(r => ids.Contains(r.Employee.Id) &&
+                                                 (r.Status == LeaveStatus.PendingHead || r.Status == LeaveStatus.PendingHR)),
+                        OnLeaveToday = all.Count(r => ids.Contains(r.Employee.Id) && r.Kind == RequestRules.Leave &&
+                                                      r.Status == LeaveStatus.Approved && r.From <= today && r.To >= today)
+                    };
+                }).ToList(),
+
+                ByStatus = new[] { LeaveStatus.PendingHead, LeaveStatus.PendingHR, LeaveStatus.Returned, LeaveStatus.Approved, LeaveStatus.Rejected, LeaveStatus.Cancelled }
+                    .Select(s => new OptionModel { Text = ShyftUi.FullStatus(s), Value = all.Count(r => r.Status == s).ToString() })
+                    .ToList()
+            };
+
+            ViewData["Shell"] = await Shell(user, "reports");
+            return View("~/Views/Pages/HrReports.cshtml", model);
         }
 
         // =====================================================
@@ -253,69 +532,46 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         private async Task<ShellModel> Shell(ApplicationUser user, string page)
         {
             var shell = await new NotificationCenter(_db, _userManager).ShellFor(user, page);
-            shell.MenuCounts["hr-requests"] = await _db.LeaveRequests
-                .CountAsync(r => r.Status == LeaveStatus.PendingHR);
+            shell.MenuCounts["hr-requests"] =
+                await _db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.PendingHR) +
+                await _db.OvertimeRequests.CountAsync(r => r.Status == LeaveStatus.PendingHR) +
+                await _db.UnderTimeRequest.CountAsync(r => r.Status == LeaveStatus.PendingHR);
             return shell;
         }
 
-        private async Task<int?> MyEmployeeId(ApplicationUser user) =>
-            await _db.Employees
-                .Where(e => e.ApplicationUserId == user.Id)
-                .Select(e => (int?)e.Id)
-                .FirstOrDefaultAsync();
-
-        private static int LeaveDays(DateTime start, DateTime end) =>
-            Math.Max(1, (end.Date - start.Date).Days + 1);
-
-        private static RequestRowModel Row(LeaveRequest r, int? me)
+        private void Log(ApplicationUser user, string action, string description)
         {
-            var type = r.LeaveType?.LeaveName ?? "Leave";
-            var owner = $"{r.Employee?.FirstName} {r.Employee?.LastName}".Trim();
-            var days = LeaveDays(r.StartDate, r.EndDate);
-
-            return new RequestRowModel
+            _db.ActivityLogs.Add(new ActivityLog
             {
-                Id = r.Id,
-                OwnerName = owner,
-                OwnerDept = r.Employee?.Department?.DepartmentName ?? "—",
-                Title = type,
-                When = r.StartDate.Date == r.EndDate.Date
-                    ? r.StartDate.ToString("MMM d, yyyy")
-                    : $"{r.StartDate:MMM d} – {r.EndDate:MMM d, yyyy}",
-                Length = ShyftUi.Plural(days, "day"),
-                Icon = type.Contains("Sick") ? "umbrella" : "calendar",
-                Status = r.Status,
-                Reason = r.Reason,
-                Recommendation = "None",
-                IsMine = me != null && r.EmployeeId == me,
-                DeductNote = $"{days} {type} day(s) will be deducted from {owner}."
-            };
+                Action = action,
+                Description = description,
+                PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                CreatedAt = DateTime.Now
+            });
         }
 
-        private static string? StatusOf(string action) => action switch
-        {
-            "Leave Approved" => "Approved",
-            "Leave Rejected" => "Rejected",
-            "Leave Returned" => "Returned",
-            "Leave Request Submitted" => "Pending",
-            _ => null
-        };
+        private static string? StatusOf(string action) =>
+            action.EndsWith(" Approved") ? "Approved"
+            : action.EndsWith(" Rejected") || action.EndsWith(" Not Recommended") ? "Rejected"
+            : action.EndsWith(" Returned") ? "Returned"
+            : action.EndsWith(" Recommended") ? "Recommended"
+            : action.EndsWith(" Submitted") || action.EndsWith(" Resubmitted") ? "Pending"
+            : action.EndsWith(" Cancelled") ? "Cancelled"
+            : null;
 
-        // Everyone on approved leave this week (all departments).
-        private async Task<WeekLeaveModel> WeekAsync()
+        // Everyone on approved leave this week (from the loaded requests).
+        public static WeekLeaveModel WeekFrom(IEnumerable<RequestCenter.Req> all, string label)
         {
             var today = DateTime.Today;
             var sunday = today.AddDays(-(int)today.DayOfWeek);
             var saturday = sunday.AddDays(6);
 
-            var leave = await _db.LeaveRequests
-                .Include(r => r.Employee)
-                .Include(r => r.LeaveType)
-                .Where(r => r.Status == LeaveStatus.Approved &&
-                            r.StartDate <= saturday && r.EndDate >= sunday)
-                .ToListAsync();
+            var leave = all.Where(r => r.Kind == RequestRules.Leave &&
+                                       r.Status == LeaveStatus.Approved &&
+                                       r.From <= saturday && r.To >= sunday)
+                           .ToList();
 
-            var week = new WeekLeaveModel { Label = "On leave this week" };
+            var week = new WeekLeaveModel { Label = label };
 
             for (var i = 0; i < 7; i++)
             {
@@ -324,22 +580,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 {
                     Date = day,
                     IsToday = day == today,
-                    Out = leave.Count(r => r.StartDate.Date <= day && r.EndDate.Date >= day)
+                    Out = leave.Count(r => r.From <= day && r.To >= day)
                 });
             }
 
             foreach (var r in leave)
             {
-                var when = today >= r.StartDate.Date && today <= r.EndDate.Date
-                    ? $"Day {(today - r.StartDate.Date).Days + 1} of {LeaveDays(r.StartDate, r.EndDate)}"
-                    : r.StartDate.Date > today ? $"From {r.StartDate:MMM d}" : $"Until {r.EndDate:MMM d}";
-
+                var days = (r.To - r.From).Days + 1;
                 week.People.Add(new PersonOnLeaveModel
                 {
-                    Name = $"{r.Employee?.FirstName} {r.Employee?.LastName}".Trim(),
-                    Position = r.Employee?.Position ?? "",
-                    Title = r.LeaveType?.LeaveName ?? "Leave",
-                    When = when
+                    Name = r.OwnerName,
+                    Position = r.Employee.Position ?? "",
+                    Title = r.Title,
+                    When = today >= r.From && today <= r.To ? $"Day {(today - r.From).Days + 1} of {days}"
+                         : r.From > today ? $"From {r.From:MMM d}" : $"Until {r.To:MMM d}"
                 });
             }
 

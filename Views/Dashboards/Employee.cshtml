@@ -27,8 +27,8 @@
             <span class="cta-text">File leave, overtime or undertime in under a minute.</span>
             <a href="/LeaveRequest/Create" class="btn btn-primary btn-block">@ShyftIcons.Get("plus")Request Time Off</a>
             <div class="cta-links">
-                <a href="@(preview ? "/Preview/Overtime" : "#")" class="btn btn-ghost-dark">Overtime</a>
-                <a href="@(preview ? "/Preview/Undertime" : "#")" class="btn btn-ghost-dark">Undertime</a>
+                <a href="@(preview ? "/Preview/Overtime" : "/Requests/Overtime")" class="btn btn-ghost-dark">Overtime</a>
+                <a href="@(preview ? "/Preview/Undertime" : "/Requests/Undertime")" class="btn btn-ghost-dark">Undertime</a>
             </div>
         </div>
     </div>

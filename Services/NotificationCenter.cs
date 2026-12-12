@@ -140,43 +140,54 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             }
             else
             {
-                var employee = await _db.Employees
-                    .FirstOrDefaultAsync(e => e.ApplicationUserId == user.Id);
+                var center = new RequestCenter(_db, _userManager);
+                var employee = await center.EmployeeOfAsync(user);
 
                 if (employee != null)
                 {
-                    // Decisions on your own requests.
-                    items.AddRange((await _db.LeaveRequests
-                            .Include(r => r.LeaveType)
-                            .Where(r => r.EmployeeId == employee.Id && r.Status != "Pending" && r.DateFiled >= since)
-                            .ToListAsync())
-                        .Select(r => new Item(r.DateFiled,
-                            $"Your {r.LeaveType?.LeaveName ?? "leave"} request ({r.StartDate:MMM d} – {r.EndDate:MMM d}) is {r.Status}.")));
+                    var myName = $"{user.FirstName} {user.LastName}".Trim();
 
-                    items.AddRange((await _db.OvertimeRequests
-                            .Where(r => r.EmployeeId == employee.Id && r.Status != "Pending" && r.DateFiled >= since)
-                            .ToListAsync())
-                        .Select(r => new Item(r.DateFiled,
-                            $"Your overtime request for {r.OvertimeDate:MMM d} is {r.Status}.")));
+                    // What reviewers did with my requests (from the Activity Log).
+                    var mine = await center.LoadAsync(new[] { employee.Id });
+                    var tags = mine.ToDictionary(r => r.Tag, r => r);
 
-                    items.AddRange((await _db.UnderTimeRequest
-                            .Where(r => r.EmployeeId == employee.Id && r.Status != "Pending" && r.DateFiled >= since)
-                            .ToListAsync())
-                        .Select(r => new Item(r.DateFiled,
-                            $"Your undertime request for {r.RequestDate:MMM d} is {r.Status}.")));
+                    var decisions = await _db.ActivityLogs
+                        .Where(l => l.CreatedAt >= since && l.PerformedBy != myName &&
+                                    (l.Action.EndsWith(" Approved") || l.Action.EndsWith(" Rejected") ||
+                                     l.Action.EndsWith(" Returned") || l.Action.EndsWith(" Recommended") ||
+                                     l.Action.EndsWith(" Not Recommended")))
+                        .ToListAsync();
 
-                    // Requests waiting for you to review.
+                    foreach (var log in decisions)
+                    {
+                        var hit = tags.Keys.FirstOrDefault(t => log.Description.Contains(t));
+                        if (hit == null) continue;
+
+                        var r = tags[hit];
+                        var what = log.Action.EndsWith(" Not Recommended") ? "recommended rejecting"
+                                 : log.Action.EndsWith(" Recommended") ? "reviewed and sent to HR"
+                                 : log.Action.EndsWith(" Approved") ? "approved"
+                                 : log.Action.EndsWith(" Rejected") ? "rejected"
+                                 : "returned for revision";
+
+                        items.Add(new Item(log.CreatedAt, $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When})."));
+                    }
+
+                    // Requests waiting for me to review.
                     if (role == "DeptHead" || role == "HR")
                     {
-                        IQueryable<LeaveRequest> leave = _db.LeaveRequests.Include(r => r.Employee).Include(r => r.LeaveType)
-                            .Where(r => r.Status == "Pending" && r.EmployeeId != employee.Id && r.DateFiled >= since);
+                        var team = role == "DeptHead"
+                            ? await _db.Employees.Where(e => e.DepartmentId == employee.DepartmentId).Select(e => e.Id).ToListAsync()
+                            : null;
 
-                        if (role == "DeptHead")
-                            leave = leave.Where(r => r.Employee!.DepartmentId == employee.DepartmentId);
+                        var waitingStatus = role == "DeptHead" ? "Pending" : "Pending HR Review";
 
-                        items.AddRange((await leave.ToListAsync())
-                            .Select(r => new Item(r.DateFiled,
-                                $"{r.Employee?.FirstName} {r.Employee?.LastName} filed a {r.LeaveType?.LeaveName ?? "leave"} request ({r.StartDate:MMM d} – {r.EndDate:MMM d}).")));
+                        foreach (var r in (await center.LoadAsync(team))
+                                     .Where(r => r.Status == waitingStatus && r.Employee.Id != employee.Id && r.Filed >= since))
+                        {
+                            items.Add(new Item(r.Filed,
+                                $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) is waiting for your {(role == "HR" ? "decision" : "review")}."));
+                        }
                     }
                 }
             }

@@ -457,6 +457,31 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             }
         }
 
+        // A department lost its head (removed or deactivated): requests that were
+        // waiting for the head would be stuck, so they move on to HR.
+        // Saves nothing itself; the caller saves. Returns how many moved.
+        public async Task<int> SendWaitingToHrAsync(int departmentId, string by)
+        {
+            var ids = await _db.Employees
+                .Where(e => e.DepartmentId == departmentId)
+                .Select(e => e.Id)
+                .ToListAsync();
+
+            var waiting = (await LoadAsync(ids))
+                .Where(r => r.Status == LeaveStatus.PendingHead)
+                .ToList();
+
+            foreach (var r in waiting)
+            {
+                r.SetStatus(LeaveStatus.PendingHR);
+                Log($"{r.Kind} Sent to HR",
+                    $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) went to HR because the department has no head now",
+                    by, r);
+            }
+
+            return waiting.Count;
+        }
+
         // The owner cancels a request nobody has decided yet.
         public async Task<string> CancelAsync(ApplicationUser owner, string kind, int id)
         {

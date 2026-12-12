@@ -289,7 +289,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var names = string.Join(", ", heads.Select(h => (h.FirstName + " " + h.LastName).Trim()));
 
             await AddLog("Head Removed", $"Removed {names} as head of {department.DepartmentName}");
+
+            // Requests that were waiting for the head go to HR, so none get stuck.
+            var admin = await _userManager.GetUserAsync(User);
+            var moved = await new RequestCenter(_context, _userManager)
+                .SendWaitingToHrAsync(department.Id, admin == null ? "Administrator" : (admin.FirstName + " " + admin.LastName).Trim());
+
             await _context.SaveChangesAsync();
+
+            if (moved > 0)
+                return Done($"{names} is no longer head of {department.DepartmentName}. {moved} request(s) that were waiting for them went to HR.", true);
 
             return Done($"{names} is no longer head of {department.DepartmentName} and logs in with an EMP- ID again. Its requests now go straight to HR.", true);
         }

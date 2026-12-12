@@ -491,7 +491,21 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             // A deactivated head stops being head, so the department's requests go to HR.
             if (!active && roles.Contains(RoleHead))
+            {
                 await MakeRegularEmployee(user);
+
+                var deptId = await _dbContext.Employees
+                    .Where(e => e.ApplicationUserId == user.Id)
+                    .Select(e => (int?)e.DepartmentId)
+                    .FirstOrDefaultAsync();
+
+                if (deptId is int d)
+                {
+                    var admin = await _userManager.GetUserAsync(User);
+                    await new RequestCenter(_dbContext, _userManager)
+                        .SendWaitingToHrAsync(d, admin == null ? "Administrator" : FullName(admin));
+                }
+            }
 
             user.IsActive = active;
             await _userManager.UpdateAsync(user);

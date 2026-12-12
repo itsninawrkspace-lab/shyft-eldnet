@@ -24,7 +24,7 @@
     // Same menus as the prototype: (key, label, icon)
     var menu = shell.Role switch
     {
-        "DeptHead" => new[] { ("dashboard", "Dashboard", "grid"), ("reviews", "Review Requests", "list"), ("team", "My Team", "users"), ("my-requests", "My Requests", "file"), ("notifications", "Notifications", "bell") },
+        "DeptHead" => new[] { ("dashboard", "Dashboard", "grid"), ("reviews", "Review Requests", "list"), ("team", "My Team", "users"), ("my-requests", "My Requests", "file"), ("balance", "Leave Balance", "wallet"), ("notifications", "Notifications", "bell") },
         "HR" => new[] { ("dashboard", "Dashboard", "grid"), ("hr-requests", "Requests", "list"), ("employees", "Employees", "users"), ("leave-types", "Leave Types", "tag"), ("reports", "Reports", "chart"), ("my-requests", "My Requests", "file"), ("notifications", "Notifications", "bell") },
         "Admin" => new[] { ("dashboard", "Dashboard", "grid"), ("accounts", "User Accounts", "users"), ("departments", "Departments", "building"), ("logs", "Activity Log", "log"), ("notifications", "Notifications", "bell") },
         _ => new[] { ("dashboard", "Dashboard", "grid"), ("my-requests", "My Requests", "file"), ("balance", "Leave Balance", "wallet"), ("notifications", "Notifications", "bell") }

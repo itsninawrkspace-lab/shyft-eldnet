@@ -10,7 +10,11 @@
 <section class="section" aria-labelledby="ov">
     <div class="section-head">
         <h2 id="ov">Overview</h2>
-        <a href="/LeaveRequest/Create" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
+        <div class="actions">
+            <a href="@(preview ? "/Preview/Overtime" : "/Requests/Overtime")" class="btn btn-outline-plain">@ShyftIcons.Get("clock")Overtime</a>
+            <a href="@(preview ? "/Preview/Undertime" : "/Requests/Undertime")" class="btn btn-outline-plain">@ShyftIcons.Get("clock")Undertime</a>
+            <a href="@(preview ? "/Preview/Create" : "/LeaveRequest/Create")" class="btn btn-primary">@ShyftIcons.Get("plus")Request Time Off</a>
+        </div>
     </div>
     <div class="stats-grid">
         <div class="card stat-card">
@@ -45,7 +49,7 @@
                 <partial name="~/Views/Shared/Shyft/_ReviewRow.cshtml" model="r" />
             }
         </ul>
-        <h3 class="subhead">My Recent Recommendations</h3>
+        <h3 class="subhead">My Recent Recommendations <a href="@(preview ? "/Preview/Reviews?tab=Reviewed" : "/DepartmentHead/Reviews?tab=Reviewed")" class="linklike small">View All</a></h3>
         <ul class="list">
             @if (!Model.RecentReviewed.Any())
             {

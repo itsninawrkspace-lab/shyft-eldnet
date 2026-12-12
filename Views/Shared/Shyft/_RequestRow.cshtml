@@ -3,11 +3,14 @@
 @{
     var showName = ViewData["ShowName"] is true;
     var shortStatus = ShyftUi.ShortStatus(Model.Status);
+    // Each row opens the request's details page (with its history).
+    var preview = (ViewData["Shell"] as Employee_Leave_and_Overtime_Management_System.ViewModel.ShellModel)?.Preview ?? true;
+    var detailsUrl = preview ? $"/Preview/Details/{Model.Id}" : $"/Requests/Details/{Model.Id}?kind={Model.Kind}";
 }
 <li class="list-row list-row-center">
     <span class="icon-tile icon-tile-lg">@ShyftIcons.Get(Model.Icon)</span>
     <div class="list-row-main">
-        <span class="strong">@(showName ? Model.OwnerName + " · " : "")@Model.Title</span>
+        <a class="strong row-link" href="@detailsUrl">@(showName ? Model.OwnerName + " · " : "")@Model.Title</a>
         <span class="muted small">@Model.When</span>
     </div>
     <span class="small">@Model.Length</span>

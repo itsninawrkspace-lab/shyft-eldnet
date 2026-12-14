@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Stops an old copy of Shyft before building, so the build never fails with
+    "file is locked by Employee Leave and Overtime Management System (12345)"
+    and the app never fails with "address already in use" (port 5184).
+
+    MSBuild reads this file automatically for every project in this folder.
+    It only runs for the web app (not Shyft.Tests), only on Windows, and not
+    during Visual Studio's background (IntelliSense) builds.
+    If nothing is running, taskkill finds nothing and the build just continues.
+  -->
+  <Target Name="StopRunningShyft"
+          BeforeTargets="Build"
+          Condition="'$(OS)' == 'Windows_NT' And '$(MSBuildProjectName)' == 'Employee Leave and Overtime Management System' And '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="taskkill /F /T /IM &quot;$(AssemblyName).exe&quot; &gt;nul 2&gt;&amp;1"
+          IgnoreExitCode="true"
+          ContinueOnError="true"
+          StandardOutputImportance="low" />
+  </Target>
+</Project>

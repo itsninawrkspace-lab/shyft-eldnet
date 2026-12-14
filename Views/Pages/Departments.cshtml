@@ -55,7 +55,15 @@
                                     <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="remove-@d.Id">Remove Head</button>
                                 }
                                 <button type="button" class="btn btn-outline-plain btn-sm" data-open="rename-@d.Id">Rename</button>
-                                <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="del-dept-@d.Id">Delete</button>
+                                @if (d.CanDelete)
+                                {
+                                    <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="del-dept-@d.Id">Delete</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-outline-plain btn-sm" disabled
+                                            title="Move its @d.AllMembers employee@(d.AllMembers == 1 ? "" : "s") to another department first.">Delete</button>
+                                }
                             </div>
                         </td>
                     </tr>

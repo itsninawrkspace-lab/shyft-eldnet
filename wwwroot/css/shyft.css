@@ -795,3 +795,21 @@ fieldset.form-section legend { font-size: 13px; font-weight: 700; letter-spacing
 .nt-reply textarea { width: 100%; min-height: 84px; border-radius: 10px; border: 1px solid var(--border); background: var(--cream); color: inherit; padding: 12px 14px; font: inherit; resize: vertical; }
 .nt-reply textarea:focus { outline: 3px solid var(--yellow); outline-offset: 1px; }
 .nt-reply-actions { display: flex; justify-content: flex-end; }
+
+/* Greyed-out action (e.g. Delete when it isn't allowed); the title explains why. */
+.btn:disabled, .btn[disabled] { opacity: .4; cursor: not-allowed; pointer-events: auto; }
+.btn:disabled:hover { background: transparent; }
+
+/* ---------- System Administrator dashboard ---------- */
+.admin-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: stretch; margin-top: 24px; }
+.admin-panel { display: flex; flex-direction: column; gap: 8px; padding: 24px 28px; min-width: 0; }
+.admin-panel .panel-head { margin-bottom: 8px; }
+.admin-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--border-soft); }
+.admin-row:first-child { border-top: 0; }
+.admin-row .list-row-main { min-width: 0; }
+.admin-row .list-row-main .small { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.admin-row-end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; white-space: nowrap; }
+.bullet-muted { background: #6B6762; }
+.admin-empty { display: flex; gap: 14px; align-items: flex-start; padding: 8px 0; }
+.admin-panel .dept-line:first-child { border-top: 0; }
+@media (max-width: 1000px) { .admin-grid { grid-template-columns: 1fr; } }

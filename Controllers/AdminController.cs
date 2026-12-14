@@ -118,44 +118,42 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                 AccountChanges = new List<ActivityModel>(),
 
+                // Latest activity: what happened, who did it, and when.
                 Logs = logs.Select(a => new ActivityModel
                 {
-                    Actor = "System",
-                    RoleLabel = "Activity",
-                    Text = a.Action + ": " + RequestCenter.Untag(a.Description),
-                    Ago = "Recent activity",
+                    Actor = a.PerformedBy,
+                    RoleLabel = a.Action,
+                    Text = RequestCenter.Untag(a.Description),
+                    Ago = ShyftUi.When(a.CreatedAt),
                     Status = ""
                 }).ToList()
             };
 
-            // Load recent employee account records.
-            var recentEmployees = await _dbContext.Employees
-                .Include(e => e.ApplicationUser)
-                .OrderByDescending(e => e.Id)
-                .Take(5)
+            // Recent account changes (created, edited, role changed, (de)activated, deleted),
+            // from the Activity Log, with real dates.
+            var accountLogs = await _dbContext.ActivityLogs
+                .Where(l => l.Action.StartsWith("Account ") || l.Action == "Role Changed" ||
+                            l.Action == "Head Assigned" || l.Action == "Head Removed")
+                .OrderByDescending(l => l.Id)
+                .Take(6)
                 .ToListAsync();
 
-            foreach (var employee in recentEmployees)
+            foreach (var l in accountLogs)
             {
-                var user = employee.ApplicationUser;
-
-                string role = "Unassigned";
-
-                if (user != null)
-                {
-                    var roles = await _userManager.GetRolesAsync(user);
-                    role = roles.FirstOrDefault() ?? "Unassigned";
-                }
-
                 model.AccountChanges.Add(new ActivityModel
                 {
-                    Actor = (employee.FirstName + " " +
-                             employee.LastName).Trim(),
-
-                    RoleLabel = role,
-                    Text = "Account created",
-                    Ago = "Recently",
-                    Status = user?.AccountStatus ?? "Unknown"
+                    Actor = l.PerformedBy,
+                    RoleLabel = l.Action,
+                    Text = l.Description,
+                    Ago = ShyftUi.When(l.CreatedAt),
+                    Status = l.Action switch
+                    {
+                        "Account Created" => "New",
+                        "Account Activated" => "Active",
+                        "Account Deactivated" => "Inactive",
+                        "Account Deleted" => "Deleted",
+                        _ => ""
+                    }
                 });
             }
 
@@ -230,6 +228,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             var accounts = new List<AccountRowModel>();
             var renamed = new List<string>();
+            var withHistory = await HistoryUserIds();
 
             // Every account is listed: the System Administrator creates them all,
             // so nothing waits in a "pending" list.
@@ -276,7 +275,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Hired = employee?.HireDate,
                     Sex = employee?.Sex,
                     CivilStatusId = employee?.CivilStatusId,
-                    IsSoloParent = employee?.IsSoloParent ?? false
+                    IsSoloParent = employee?.IsSoloParent ?? false,
+                    HasHistory = withHistory.Contains(user.Id)
                 });
             }
 
@@ -473,6 +473,76 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 $"Default password: {password}. They’ll be reminded to change it in My Profile.";
 
             return null;
+        }
+
+        // =====================================================
+        // DELETE ACCOUNT
+        // POST /Admin/DeleteAccount/{id}
+        // Only for an account with no history (e.g. created by mistake).
+        // Accounts with history are deactivated instead, so records stay.
+        // =====================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteAccount(string id, string? back)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null)
+                return BackWith("That account no longer exists.", false, back);
+
+            if (user.Id == _userManager.GetUserId(User))
+                return BackWith("You can’t delete your own account.", false, back);
+
+            var roles = await _userManager.GetRolesAsync(user);
+
+            if (roles.Contains(RoleAdmin) &&
+                (await _userManager.GetUsersInRoleAsync(RoleAdmin)).Count(u => u.IsActive && u.Id != user.Id) == 0)
+            {
+                return BackWith("The system needs at least one active System Administrator.", false, back);
+            }
+
+            var history = await HistoryUserIds();
+            if (history.Contains(user.Id))
+                return BackWith($"{FullName(user)} has request history, so the account can’t be deleted. Deactivate it instead.", false, back);
+
+            var name = FullName(user);
+            var number = user.EmployeeNumber ?? "no ID";
+
+            // Their employee record (and its leave credits and balances) goes first.
+            _dbContext.Employees.RemoveRange(await _dbContext.Employees
+                .Where(e => e.ApplicationUserId == user.Id)
+                .ToListAsync());
+            await _dbContext.SaveChangesAsync();
+
+            var deleted = await _userManager.DeleteAsync(user);
+            if (!deleted.Succeeded)
+                return BackWith(string.Join(" ", deleted.Errors.Select(e => e.Description)), false, back);
+
+            await AddLog("Account Deleted", $"Deleted {name}'s account ({number})");
+            await _dbContext.SaveChangesAsync();
+
+            return BackWith($"{name}’s account was deleted.", true, back);
+        }
+
+        // Users who filed, reviewed or handled anything (their accounts can only be deactivated).
+        private async Task<HashSet<string>> HistoryUserIds()
+        {
+            var filers = await _dbContext.LeaveRequests.Select(r => r.EmployeeId)
+                .Union(_dbContext.OvertimeRequests.Select(r => r.EmployeeId))
+                .Union(_dbContext.UnderTimeRequest.Select(r => r.EmployeeId))
+                .ToListAsync();
+
+            var ids = await _dbContext.Employees
+                .Where(e => filers.Contains(e.Id) && e.ApplicationUserId != null)
+                .Select(e => e.ApplicationUserId!)
+                .ToListAsync();
+
+            ids.AddRange(await _dbContext.RequestHistories.Where(h => h.ActedById != null).Select(h => h.ActedById!).Distinct().ToListAsync());
+            ids.AddRange(await _dbContext.LeaveDocuments.Where(d => d.ReceivedById != null).Select(d => d.ReceivedById!).Distinct().ToListAsync());
+            ids.AddRange(await _dbContext.ContactReplies.Where(r => r.RepliedById != null).Select(r => r.RepliedById!).Distinct().ToListAsync());
+
+            return ids.ToHashSet();
         }
 
         // =====================================================

@@ -61,13 +61,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             var user = matches.Count == 1 ? matches[0] : null;
 
-            if (user == null ||
-                !user.IsActive ||
-                user.AccountStatus != "Approved")
+            if (user == null)
             {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Invalid Employee ID or password, or your account is not yet approved.");
+                ModelState.AddModelError(string.Empty, "Invalid Employee ID or password.");
+                return View(model);
+            }
+
+            // Deactivated (or never approved): say so, but only to someone who
+            // knows the password, so the page can't be used to find valid IDs.
+            if (!user.IsActive || user.AccountStatusId != AccountStatusIds.Approved)
+            {
+                ModelState.AddModelError(string.Empty,
+                    await _userManager.CheckPasswordAsync(user, model.Password)
+                        ? "This account is deactivated. Please contact your System Administrator."
+                        : "Invalid Employee ID or password.");
 
                 return View(model);
             }
@@ -75,7 +82,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var result = await _signInManager.PasswordSignInAsync(
                 user,
                 model.Password,
-                model.RememberMe,
+                isPersistent: false,   // no "Remember me": signed out when the browser closes
                 lockoutOnFailure: true);
 
             if (result.Succeeded)

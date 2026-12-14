@@ -1,4 +1,4 @@
-@model Employee_Leave_and_Overtime_Management_System.ViewModel.AdminDashModel
+﻿@model Employee_Leave_and_Overtime_Management_System.ViewModel.AdminDashModel
 @using Employee_Leave_and_Overtime_Management_System.ViewModel
 @{
     Layout = "_ShyftLayout";
@@ -52,28 +52,37 @@
     </div>
 </section>
 
-<div class="two-col">
-    <section class="card panel panel-wide" aria-labelledby="rq">
-        <div class="panel-head"><h2 id="rq">New Accounts</h2><a href="@requestsUrl" class="linklike">View All</a></div>
+@* Row 1: what changed (wide) + departments (narrow). Row 2: activity (wide) + new accounts (narrow).
+   Panels in a row share the same height; 24px between everything. *@
+<div class="admin-grid">
+    <section class="card panel admin-panel" aria-labelledby="ac">
+        <div class="panel-head"><h2 id="ac">Recent Account Changes</h2><a href="@accountsUrl" class="linklike">Manage Accounts</a></div>
         <ul class="list">
-            @if (!Model.Registrations.Any())
+            @if (!Model.AccountChanges.Any())
             {
-                <li class="empty">Everyone has logged in and set their own password. Accounts you create show up here until then.</li>
+                <li class="empty">No account changes yet.</li>
             }
-            @foreach (var r in Model.Registrations)
+            @foreach (var a in Model.AccountChanges)
             {
-                <li class="list-row list-row-center">
-                    <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(r.Name.Split(' ').Take(2).Select(p => p[0]))</div>
-                    <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email</span></div>
-                    <div class="list-row-end">
-                        <span class="muted xsmall">@r.Ago</span>
-                        <a href="@requestsUrl" class="btn btn-outline-plain btn-sm">View</a>
+                <li class="admin-row">
+                    <span class="bullet" aria-hidden="true"></span>
+                    <div class="list-row-main">
+                        <span class="strong">@a.RoleLabel</span>
+                        <span class="muted small">@a.Text</span>
+                    </div>
+                    <div class="admin-row-end">
+                        <span class="muted xsmall">@a.Ago</span>
+                        @if (!string.IsNullOrEmpty(a.Status))
+                        {
+                            <span class="badge @ShyftUi.BadgeClass(a.Status == "New" || a.Status == "Active" ? "Approved" : a.Status == "Deleted" ? "Rejected" : "Cancelled")">@a.Status</span>
+                        }
                     </div>
                 </li>
             }
         </ul>
     </section>
-    <section class="card panel panel-narrow" aria-labelledby="dp">
+
+    <section class="card panel admin-panel" aria-labelledby="dp">
         <div class="panel-head"><h2 id="dp">Departments</h2><a href="@departmentsUrl" class="linklike">Manage</a></div>
         <div class="dept-list">
             @foreach (var d in Model.DepartmentList)
@@ -83,9 +92,9 @@
                         <span class="strong">@d.Name</span>
                         <span class="muted small">@ShyftUi.Plural(d.Members, "employee")</span>
                     </div>
-                    @if (d.HeadName != null)
+                    @if (d.HeadName != null && d.HeadName != "No department head")
                     {
-                        <span class="small">Head: @d.HeadName</span>
+                        <span class="small">Head: <span class="strong">@d.HeadName</span></span>
                     }
                     else
                     {
@@ -95,40 +104,47 @@
             }
         </div>
     </section>
-</div>
 
-<div class="two-col">
-    <section class="card panel panel-wide" aria-labelledby="ac">
-        <div class="panel-head"><h2 id="ac">Recent Account Changes</h2><a href="@accountsUrl" class="linklike">Manage Accounts</a></div>
+    <section class="card panel admin-panel" aria-labelledby="lg">
+        <div class="panel-head"><h2 id="lg">Activity Log</h2><a href="@logsUrl" class="linklike">View All</a></div>
         <ul class="list">
-            @if (!Model.AccountChanges.Any())
+            @if (!Model.Logs.Any())
             {
-                <li class="empty">No account changes yet.</li>
+                <li class="empty">Nothing has happened yet.</li>
             }
-            @foreach (var a in Model.AccountChanges)
+            @foreach (var l in Model.Logs)
             {
-                <li class="list-row">
-                    <span class="bullet" aria-hidden="true"></span>
-                    <div class="list-row-main"><span class="strong-500">@a.Text</span><span class="muted small">by @a.Actor</span></div>
-                    <div class="list-row-end">
-                        <span class="muted xsmall">@a.Ago</span>
-                        @if (!string.IsNullOrEmpty(a.Status))
-                        {
-                            <span class="badge @ShyftUi.BadgeClass(a.Status)">@a.Status</span>
-                        }
+                <li class="admin-row">
+                    <span class="bullet bullet-muted" aria-hidden="true"></span>
+                    <div class="list-row-main">
+                        <span class="strong">@l.RoleLabel</span>
+                        <span class="muted small">@l.Text</span>
+                    </div>
+                    <div class="admin-row-end">
+                        <span class="muted xsmall">@l.Ago</span>
+                        <span class="xsmall">@l.Actor</span>
                     </div>
                 </li>
             }
         </ul>
     </section>
-    <section class="card panel panel-narrow" aria-labelledby="lg">
-        <div class="panel-head"><h2 id="lg">Activity Log</h2><a href="@logsUrl" class="linklike">View All</a></div>
+
+    <section class="card panel admin-panel" aria-labelledby="rq">
+        <div class="panel-head"><h2 id="rq">New Accounts</h2><a href="@requestsUrl" class="linklike">View All</a></div>
         <ul class="list">
-            @foreach (var l in Model.Logs)
+            @if (!Model.Registrations.Any())
             {
-                <li class="log-row">
-                    <span class="muted xsmall log-time">@l.Ago</span>
-                    <div class="list-row-main"><span class="strong">@l.Actor (@l.RoleLabel)</span><span class="small">@l.Text</span></div>
+                <li class="admin-empty">
+                    <span class="icon-tile">@ShyftIcons.Get("tick")</span>
+                    <span><span class="strong block">All set</span><span class="muted small">Everyone has logged in and set their own password. New accounts show here until they do.</span></span>
+                </li>
+            }
+            @foreach (var r in Model.Registrations)
+            {
+                <li class="admin-row">
+                    <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(r.Name.Split(' ').Take(2).Select(p => p[0]))</div>
+                    <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email</span></div>
+                    <div class="admin-row-end"><span class="muted xsmall">@r.Ago</span></div>
                 </li>
             }
         </ul>

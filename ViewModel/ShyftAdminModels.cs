@@ -52,6 +52,7 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string? Sex { get; set; }
         public int? CivilStatusId { get; set; }
         public bool IsSoloParent { get; set; }
+        public bool HasHistory { get; set; }   // filed/reviewed something: deactivate only, no delete
 
         public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Take(2).Select(p => char.ToUpperInvariant(p[0])));

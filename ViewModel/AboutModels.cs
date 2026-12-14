@@ -36,7 +36,6 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public static readonly (string Value, string Label, string SentTo)[] Topics =
         {
             ("account", "Log in or account problem", "System Administrator"),
-            ("leave", "Leave credits or a request", "HR"),
             ("bug", "Report a problem with Shyft", "System Administrator"),
             ("other", "Something else", "System Administrator"),
         };

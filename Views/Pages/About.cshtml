@@ -182,8 +182,7 @@
             }
 
             <p class="muted small">
-                Can’t log in or need an account changed? That goes to the System Administrator.
-                Questions about leave credits or a request go to HR.
+                Messages go to the System Administrator. If you have a Shyft account, the reply shows in your Notifications.
             </p>
 
             <form method="post" action="@(Model.PostUrl)#contact" class="contact-form" novalidate>
@@ -207,7 +206,7 @@
                         <option value="">Choose a topic</option>
                         @foreach (var (value, label, sentTo) in ContactForm.Topics)
                         {
-                            <option value="@value">@label (goes to @sentTo)</option>
+                            <option value="@value">@label</option>
                         }
                     </select>
                     <span asp-validation-for="Form.Topic" class="field-error"></span>

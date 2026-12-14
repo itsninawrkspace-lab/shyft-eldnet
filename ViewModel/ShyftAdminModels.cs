@@ -189,6 +189,9 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
     public class NotificationsPageModel
     {
         public List<NotificationRowModel> Items { get; set; } = new();
+
+        // Where "Mark all as read" posts (null: the page marks them read itself).
+        public string? MarkReadUrl { get; set; }
     }
 
     public class NotificationRowModel
@@ -196,5 +199,9 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string Text { get; set; } = "";
         public string Ago { get; set; } = "";
         public bool Unread { get; set; }
+        public string? Badge { get; set; }     // Approved, Rejected, Waiting ...
+        public string? By { get; set; }        // HR, Dept Head
+        public string? Details { get; set; }   // shown when expanded
+        public string? Link { get; set; }      // the request it is about
     }
 }

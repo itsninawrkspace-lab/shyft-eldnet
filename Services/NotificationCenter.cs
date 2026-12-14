@@ -34,7 +34,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             _userManager = userManager;
         }
 
-        public record Item(DateTime When, string Text);
+        // Badge: Approved / Rejected / Returned / Recommended / Waiting / Message ...
+        // By: who did it ("HR", "Dept Head"). Details: shown when the row is expanded.
+        // Link: the request (or page) the notification is about.
+        public record Item(DateTime When, string Text, string? Badge = null, string? By = null,
+                           string? Details = null, string? Link = null);
 
         // Role names in the database -> the keys the Shyft pages use.
         public static string ShellRole(IList<string> roles)
@@ -95,7 +99,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                     l.CreatedAt >= since)
                         .ToListAsync())
                     .Select(l => new Item(l.CreatedAt,
-                        "New message " + l.Description.Substring(prefix.Length).Trim())));
+                        $"New message from {l.PerformedBy}.",
+                        Badge: "Message",
+                        Details: l.Description.Substring(prefix.Length).Trim())));
             }
 
             if (role == "Admin")
@@ -114,7 +120,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     var log = signUps.FirstOrDefault(l => l.PerformedBy == u.Email);
 
                     items.Add(new Item(log?.CreatedAt ?? since,
-                        $"{u.FirstName} {u.LastName} signed up and is waiting for your approval."));
+                        $"{u.FirstName} {u.LastName} signed up and is waiting for your approval.",
+                        Badge: "Sign-up",
+                        Details: $"Email: {u.Email}. Open User Accounts → Registrations to approve or reject it.",
+                        Link: "/Admin/PendingRegistrations"));
                 }
 
                 // Departments that still need a head.
@@ -135,7 +144,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         .FirstOrDefault();
 
                     items.Add(new Item(log?.CreatedAt ?? since,
-                        $"{name} has no department head yet. Its requests go straight to HR."));
+                        $"{name} has no department head yet.",
+                        Badge: "Needs head",
+                        Details: "Until a head is assigned, this department's requests go straight to HR.",
+                        Link: "/Departments/Index"));
                 }
             }
             else
@@ -151,6 +163,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     var mine = await center.LoadAsync(new[] { employee.Id });
                     var tags = mine.ToDictionary(r => r.Tag, r => r);
 
+                    // Names of HR staff, to tell who made each decision.
+                    var hrNames = (await _userManager.GetUsersInRoleAsync("HR"))
+                        .Select(u => $"{u.FirstName} {u.LastName}".Trim())
+                        .ToHashSet();
+
                     var decisions = await _db.ActivityLogs
                         .Where(l => l.CreatedAt >= since && l.PerformedBy != myName &&
                                     (l.Action.EndsWith(" Approved") || l.Action.EndsWith(" Rejected") ||
@@ -164,13 +181,26 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         if (hit == null) continue;
 
                         var r = tags[hit];
-                        var what = log.Action.EndsWith(" Not Recommended") ? "recommended rejecting"
-                                 : log.Action.EndsWith(" Recommended") ? "reviewed and sent to HR"
+                        var notRec = log.Action.EndsWith(" Not Recommended");
+                        var rec = !notRec && log.Action.EndsWith(" Recommended");
+                        var what = notRec ? "recommended rejecting"
+                                 : rec ? "reviewed and sent to HR"
                                  : log.Action.EndsWith(" Approved") ? "approved"
                                  : log.Action.EndsWith(" Rejected") ? "rejected"
                                  : "returned for revision";
+                        var badge = notRec ? "Not Recommended"
+                                  : rec ? "Recommended"
+                                  : log.Action.EndsWith(" Approved") ? "Approved"
+                                  : log.Action.EndsWith(" Rejected") ? "Rejected"
+                                  : "Returned";
 
-                        items.Add(new Item(log.CreatedAt, $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When})."));
+                        items.Add(new Item(log.CreatedAt,
+                            $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When}).",
+                            Badge: badge,
+                            By: hrNames.Contains(log.PerformedBy) ? "HR" : "Dept Head",
+                            Details: RequestCenter.Untag(log.Description) +
+                                     (string.IsNullOrWhiteSpace(r.Reason) ? "" : $"\nYour reason: {r.Reason}"),
+                            Link: $"/Requests/Details/{r.Id}?kind={r.Kind}"));
                     }
 
                     // Requests waiting for me to review.
@@ -186,7 +216,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                      .Where(r => r.Status == waitingStatus && r.Employee.Id != employee.Id && r.Filed >= since))
                         {
                             items.Add(new Item(r.Filed,
-                                $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) is waiting for your {(role == "HR" ? "decision" : "review")}."));
+                                $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) is waiting for your {(role == "HR" ? "decision" : "review")}.",
+                                Badge: "Waiting",
+                                Details: $"{r.Title} · {r.When} · {r.Length}" +
+                                         (string.IsNullOrWhiteSpace(r.Reason) ? "" : $"\nReason: {r.Reason}"),
+                                Link: $"/Requests/Details/{r.Id}?kind={r.Kind}"));
                         }
                     }
                 }

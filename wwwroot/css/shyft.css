@@ -318,7 +318,7 @@ a:hover { color: var(--charcoal); }
     display: flex; flex-direction: column; gap: 22px;
 }
 .login-card h1 { font-size: 32px; letter-spacing: -0.01em; margin-bottom: 6px; }
-.login-about { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
+.login-about { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
 .login-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 
@@ -620,3 +620,21 @@ a.row-link:hover { text-decoration: underline; }
 /* ---------- Two fields side by side never spill out of the card ---------- */
 .form-grid-2 > .field { min-width: 0; }
 .field input, .field select, .field textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* ---------- Notifications (expandable rows, like the prototype) ---------- */
+.nt-actions { display: flex; gap: 10px; align-items: center; }
+.nt-list { display: flex; flex-direction: column; gap: 12px; }
+.nt-item { background: var(--white); border: 1px solid var(--border); border-radius: 12px; }
+.nt-item summary { display: flex; align-items: center; gap: 14px; padding: 18px 22px; cursor: pointer; list-style: none; }
+.nt-item summary::-webkit-details-marker { display: none; }
+.nt-item summary:hover .nt-text { color: var(--yellow); }
+.nt-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text-muted); flex-shrink: 0; }
+.nt-unread .nt-dot { background: var(--yellow); border-color: var(--yellow); }
+.nt-text { flex: 1 1 auto; min-width: 0; }
+.nt-unread .nt-text { font-weight: 700; }
+.nt-time { color: var(--text-muted); font-size: 14px; white-space: nowrap; }
+.nt-caret { color: var(--text-muted); font-size: 12px; transition: transform .15s ease; }
+.nt-item[open] .nt-caret { transform: rotate(180deg); }
+.nt-body { padding: 0 22px 18px 46px; display: flex; flex-direction: column; gap: 8px; }
+.nt-details { white-space: pre-line; color: var(--text-muted); margin: 0; }
+@media (max-width: 700px) { .nt-item summary { flex-wrap: wrap; } .nt-text { flex-basis: calc(100% - 30px); } }

@@ -12,7 +12,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 {
     // Pages every signed-in user has (any role), connected to the database:
     //   /Me/Profile        My Profile (view details, change email and phone)
-    //   /Me/Notifications  Notifications (opening the page marks them read)
+    //   /Me/Notifications  Notifications ("Mark all as read" marks them read)
     //   /Me/About          About & Contact (also open when signed out)
     // They use the same pages as the preview (Views/Pages/...).
     [Authorize]
@@ -242,19 +242,32 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 Items = items.Select(i => new NotificationRowModel
                 {
                     Text = i.Text,
-                    Ago = ShyftUi.Ago(i.When),
-                    Unread = lastRead == null || i.When > lastRead
-                }).ToList()
+                    Ago = ShyftUi.When(i.When),
+                    Unread = lastRead == null || i.When > lastRead,
+                    Badge = i.Badge,
+                    By = i.By,
+                    Details = i.Details,
+                    Link = i.Link
+                }).ToList(),
+                MarkReadUrl = "/Me/MarkAllRead"
             };
 
-            // Opening the page marks everything read (the page says so).
-            await center.MarkAllRead(user.Id);
-
-            var shell = await center.ShellFor(user, "notifications");
-            shell.UnreadNotifications = 0;
-            ViewData["Shell"] = shell;
+            // They stay unread until "Mark all as read" is clicked.
+            ViewData["Shell"] = await center.ShellFor(user, "notifications");
 
             return View("~/Views/Pages/Notifications.cshtml", model);
+        }
+
+        // POST /Me/MarkAllRead
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkAllRead()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            await Center.MarkAllRead(user.Id);
+            return Redirect("/Me/Notifications");
         }
 
         // =====================================================

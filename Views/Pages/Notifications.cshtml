@@ -8,25 +8,73 @@
 <div class="page-head">
     <div>
         <h2>Notifications</h2>
-        <p>@(unread > 0 ? $"{unread} new since your last visit. They’re marked as read now." : "You’re all caught up.")</p>
+        <p>@(unread > 0 ? $"{unread} unread" : "You’re all caught up.")</p>
     </div>
+    @if (Model.Items.Any())
+    {
+        <div class="nt-actions">
+            <button type="button" class="btn btn-outline-plain btn-sm" id="nt-expand">Expand all</button>
+            @if (Model.MarkReadUrl != null && unread > 0)
+            {
+                <form method="post" action="@Model.MarkReadUrl">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-plain btn-sm">Mark all as read</button>
+                </form>
+            }
+        </div>
+    }
 </div>
 
-<section class="card panel">
-    <ul class="list">
-        @if (!Model.Items.Any())
-        {
-            <li class="empty">No notifications yet. Updates about your requests and reviews show up here.</li>
-        }
-        @foreach (var n in Model.Items)
-        {
-            <li class="list-row notif-row @(n.Unread ? "unread" : "")">
-                <span class="@(n.Unread ? "dot-unread" : "dot-read")" aria-hidden="true"></span>
-                <div class="list-row-main">
-                    <span class="strong-500">@n.Text</span>
-                    <span class="muted xsmall">@n.Ago@(n.Unread ? " · New" : "")</span>
-                </div>
-            </li>
-        }
-    </ul>
-</section>
+@if (!Model.Items.Any())
+{
+    <section class="card panel">
+        <p class="empty">No notifications yet. Updates about your requests and reviews show up here.</p>
+    </section>
+}
+
+<div class="nt-list">
+    @foreach (var n in Model.Items)
+    {
+        var badge = n.Badge == null ? null : n.By == null ? n.Badge : $"{n.Badge} · {n.By}";
+
+        <details class="nt-item @(n.Unread ? "nt-unread" : "")">
+            <summary>
+                <span class="nt-dot" aria-hidden="true"></span>
+                <span class="nt-text">@n.Text</span>
+                @if (badge != null)
+                {
+                    <span class="badge @ShyftUi.BadgeClass(n.Badge)">@badge</span>
+                }
+                <span class="nt-time">@n.Ago</span>
+                <span class="nt-caret" aria-hidden="true">▼</span>
+            </summary>
+            <div class="nt-body">
+                @if (!string.IsNullOrWhiteSpace(n.Details))
+                {
+                    <p class="nt-details">@n.Details</p>
+                }
+                @if (n.Link != null)
+                {
+                    <a class="link" href="@n.Link">Open @(n.Link.StartsWith("/Requests") ? "the request" : "the page") →</a>
+                }
+                @if (string.IsNullOrWhiteSpace(n.Details) && n.Link == null)
+                {
+                    <p class="muted small">No more details.</p>
+                }
+            </div>
+        </details>
+    }
+</div>
+
+<script>
+    (function () {
+        var btn = document.getElementById('nt-expand');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            var items = document.querySelectorAll('.nt-item');
+            var open = btn.textContent.trim() === 'Expand all';
+            items.forEach(function (d) { d.open = open; });
+            btn.textContent = open ? 'Collapse all' : 'Expand all';
+        });
+    })();
+</script>

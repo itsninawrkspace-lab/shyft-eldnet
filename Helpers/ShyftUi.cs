@@ -33,12 +33,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Helpers
         public static string BadgeClass(string? label) => label switch
         {
             "Approved" or "Active" => "badge-approved",
-            "Rejected" or "Recommend Rejection" => "badge-rejected",
-            "Pending" or "Needs head" => "badge-pending",
+            "Rejected" or "Recommend Rejection" or "Not Recommended" => "badge-rejected",
+            "Pending" or "Needs head" or "Waiting" or "Sign-up" => "badge-pending",
             "Returned" => "badge-returned",
             "Recommended" or "Recommend Approval" => "badge-recommended",
             _ => "badge-neutral"
         };
+
+        // "3m ago", "1h ago", "Yesterday", then the date ("Oct 28").
+        public static string When(DateTime when) =>
+            (DateTime.Now - when).TotalDays < 2 ? Ago(when) : when.ToString("MMM d");
 
         public static string Ago(DateTime when)
         {

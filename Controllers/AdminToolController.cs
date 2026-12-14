@@ -271,10 +271,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 TotalAccounts = await _context.Users.CountAsync(),
 
                 ActiveAccounts = await _context.Users.CountAsync(
-                    x => x.IsActive && x.AccountStatus == "Approved"),
+                    x => x.IsActive && x.AccountStatusId == AccountStatusIds.Approved),
 
                 PendingAccounts = await _context.Users.CountAsync(
-                    x => x.AccountStatus == "Pending"),
+                    x => x.AccountStatusId == AccountStatusIds.Pending),
 
                 TotalEmployees = await _context.Employees.CountAsync(),
 

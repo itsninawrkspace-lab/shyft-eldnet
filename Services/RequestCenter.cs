@@ -380,26 +380,23 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         // since the request was last filed or edited).
         public async Task<Dictionary<string, string>> RecommendationsAsync()
         {
-            var logs = await _db.ActivityLogs
-                .Where(l => l.Action.EndsWith(" Recommended") ||
-                            l.Action.EndsWith(" Not Recommended") ||
-                            l.Action.EndsWith(" Resubmitted") ||
-                            l.Action.EndsWith(" Returned"))
-                .OrderBy(l => l.CreatedAt)
+            // From RequestHistory: the head's latest recommendation per request
+            // (a Return or Resubmit clears it).
+            var steps = await _db.RequestHistories
+                .Where(h => h.Action == "Recommended" || h.Action == "Not Recommended" ||
+                            h.Action == "Resubmitted" || h.Action == "Returned")
+                .OrderBy(h => h.ActedAt).ThenBy(h => h.Id)
                 .ToListAsync();
 
             var result = new Dictionary<string, string>();
 
-            foreach (var log in logs)
+            foreach (var h in steps)
             {
-                var m = TagPattern.Match(log.Description);
-                if (!m.Success) continue;
+                var tag = Tag(h.RequestType, h.RequestId);
 
-                var tag = m.Value.Trim().ToLowerInvariant();
-
-                if (log.Action.EndsWith(" Not Recommended"))
+                if (h.Action == "Not Recommended")
                     result[tag] = RequestRules.Recommendation(false);
-                else if (log.Action.EndsWith(" Recommended"))
+                else if (h.Action == "Recommended")
                     result[tag] = RequestRules.Recommendation(true);
                 else
                     result.Remove(tag);
@@ -407,6 +404,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
             return result;
         }
+
+        // A request's history (RequestHistory), oldest first, with who did it and the reason.
+        public async Task<List<RequestHistory>> HistoryOfAsync(Req r) =>
+            await _db.RequestHistories
+                .Include(h => h.ActedBy)
+                .Include(h => h.Reason)
+                .Where(h => h.RequestType == r.Kind && h.RequestId == r.Id)
+                .OrderBy(h => h.ActedAt).ThenBy(h => h.Id)
+                .ToListAsync();
 
         public async Task<List<ActivityLog>> LogsOfAsync(Req r)
         {

@@ -275,28 +275,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 return Redirect(isHr ? "/HR/Requests" : "/LeaveRequest/Index");
             }
 
-            var logs = await center.LogsOfAsync(r);
+            // The request's steps, from the RequestHistory table.
+            var steps = await center.HistoryOfAsync(r);
             var recs = await center.RecommendationsAsync();
 
             // The latest note that explains a Return or Rejection.
-            var remark = logs.LastOrDefault(l =>
-                (l.Action.EndsWith(" Returned") || l.Action.EndsWith(" Rejected")) &&
-                (l.Description.Contains("Remarks: ") || l.Description.Contains("Reason: ")));
+            var remark = steps.LastOrDefault(h =>
+                (h.Action == "Returned" || h.Action == "Rejected") &&
+                (h.Remarks != null || h.Reason != null));
 
-            string? RemarkText(ActivityLog? l)
-            {
-                if (l == null) return null;
-                var text = RequestCenter.Untag(l.Description);
-                var at = text.IndexOf("Remarks: ", StringComparison.Ordinal);
-                if (at < 0) at = text.IndexOf("Reason: ", StringComparison.Ordinal);
-                var note = at < 0 ? text : text[(text.IndexOf(": ", at, StringComparison.Ordinal) + 2)..];
-                return RequestRules.ReasonIn(text) is string reason ? $"{reason} — {note}" : note;
-            }
+            string? RemarkText(RequestHistory? h) =>
+                h == null ? null
+                : h.Reason != null && h.Remarks != null ? $"{h.Reason.Name} — {h.Remarks}"
+                : h.Reason?.Name ?? h.Remarks;
 
             var history = new List<HistoryItemModel>();
 
             // Requests filed before history was recorded still show when they were filed.
-            if (!logs.Any(l => l.Action.EndsWith(" Submitted")))
+            if (!steps.Any(h => h.Action == "Submitted"))
             {
                 history.Add(new HistoryItemModel
                 {
@@ -307,15 +303,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 });
             }
 
-            history.AddRange(logs.Select(l => new HistoryItemModel
+            history.AddRange(steps.Select(h => new HistoryItemModel
             {
-                Text = RequestCenter.Untag(l.Description),
-                By = l.PerformedBy,
-                At = l.CreatedAt,
-                Tone = l.Action.EndsWith(" Approved") || l.Action.EndsWith(" Recommended") ? "approved"
-                     : l.Action.EndsWith(" Rejected") || l.Action.EndsWith(" Not Recommended") ? "rejected"
-                     : l.Action.EndsWith(" Returned") ? "returned"
-                     : l.Action.EndsWith(" Submitted") || l.Action.EndsWith(" Resubmitted") ? "pending"
+                Text = RequestHistoryWriter.Describe(h),
+                By = RequestHistoryWriter.NameOf(h),
+                At = h.ActedAt,
+                Tone = h.Action is "Approved" or "Recommended" ? "approved"
+                     : h.Action is "Rejected" or "Not Recommended" ? "rejected"
+                     : h.Action == "Returned" ? "returned"
+                     : h.Action is "Submitted" or "Resubmitted" ? "pending"
                      : "neutral"
             }));
 
@@ -342,7 +338,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 CanEdit = RequestRules.CanEdit(r.Status, isMine),
                 CanCancel = RequestRules.CanCancel(r.Status, isMine),
                 LatestRemark = RemarkText(remark),
-                LatestRemarkBy = remark?.PerformedBy,
+                LatestRemarkBy = remark == null ? null : RequestHistoryWriter.NameOf(remark),
                 BackUrl = isMine ? "/LeaveRequest/Index" : isHr ? "/HR/Requests?tab=All" : "/DepartmentHead/Reviews?tab=Reviewed",
                 BackLabel = isMine ? "My Requests" : isHr ? "Requests" : "Review Requests",
                 History = history.OrderBy(h => h.At).ToList()
@@ -394,12 +390,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
         private async Task<string?> ReturnNote(RequestCenter.Req r)
         {
-            var log = (await Center.LogsOfAsync(r)).LastOrDefault(l => l.Action.EndsWith(" Returned"));
-            if (log == null) return null;
+            var step = (await Center.HistoryOfAsync(r)).LastOrDefault(h => h.Action == "Returned");
+            if (step == null) return null;
 
-            var text = RequestCenter.Untag(log.Description);
-            var at = text.IndexOf("Remarks: ", StringComparison.Ordinal);
-            return $"{log.PerformedBy}: {(at >= 0 ? text[(at + 9)..] : text)}";
+            var note = step.Reason != null && step.Remarks != null ? $"{step.Reason.Name} — {step.Remarks}"
+                     : step.Reason?.Name ?? step.Remarks ?? "Returned for revision";
+            return $"{RequestHistoryWriter.NameOf(step)}: {note}";
         }
     }
 }

@@ -35,6 +35,83 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
 
         public DbSet<UserPreference> UserPreferences { get; set; }
 
+        // Normalized history and lookup tables
+        public DbSet<RequestHistory> RequestHistories { get; set; }
+        public DbSet<DecisionReason> DecisionReasons { get; set; }
+        public DbSet<AccountStatus> AccountStatuses { get; set; }
+        public DbSet<Position> Positions { get; set; }
+
+        // Every save: (1) positions typed for employees are added to Positions
+        // first (Employees.Position is a FK to it), and (2) request events written
+        // to the Activity Log ("Leave Approved ... [leave#5]") are also saved as
+        // RequestHistory rows, so no controller has to remember to do both.
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            AddMissingPositions();
+            var logs = NewRequestLogs();
+            var saved = base.SaveChanges(acceptAllChangesOnSuccess);
+
+            if (logs.Count > 0)
+            {
+                RequestHistories.AddRange(Employee_Leave_and_Overtime_Management_System.Services.RequestHistoryWriter.Build(this, logs));
+                saved += base.SaveChanges(acceptAllChangesOnSuccess);
+            }
+
+            return saved;
+        }
+
+        public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            AddMissingPositions();
+            var logs = NewRequestLogs();
+            var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+            if (logs.Count > 0)
+            {
+                RequestHistories.AddRange(Employee_Leave_and_Overtime_Management_System.Services.RequestHistoryWriter.Build(this, logs));
+                saved += await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            }
+
+            return saved;
+        }
+
+        private List<ActivityLog> NewRequestLogs() =>
+            ChangeTracker.Entries<ActivityLog>()
+                .Where(e => e.State == EntityState.Added &&
+                            Employee_Leave_and_Overtime_Management_System.Services.RequestHistoryWriter.IsRequestEvent(e.Entity))
+                .Select(e => e.Entity)
+                .ToList();
+
+        private void AddMissingPositions()
+        {
+            var names = ChangeTracker.Entries<Employee>()
+                .Where(e => e.State is EntityState.Added or EntityState.Modified)
+                .Select(e => e.Entity.Position?.Trim())
+                .Where(p => !string.IsNullOrEmpty(p))
+                .Select(p => p!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (names.Count == 0) return;
+
+            var pending = ChangeTracker.Entries<Position>()
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => e.Entity.Name)
+                .ToList();
+
+            var existing = Positions.AsNoTracking()
+                .Where(p => names.Contains(p.Name))
+                .Select(p => p.Name)
+                .ToList();
+
+            foreach (var name in names.Where(n =>
+                         !existing.Contains(n, StringComparer.OrdinalIgnoreCase) &&
+                         !pending.Contains(n, StringComparer.OrdinalIgnoreCase)))
+            {
+                Positions.Add(new Position { Name = name });
+            }
+        }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             // The NormalizeDatabase migration was written by hand; don't stop
@@ -54,10 +131,63 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
             modelBuilder.Ignore<IdentityUserLogin<string>>();
             modelBuilder.Ignore<IdentityUserToken<string>>();
 
+            // ---------- Account statuses (lookup table) ----------
+            modelBuilder.Entity<AccountStatus>()
+                .HasIndex(s => s.Name)
+                .IsUnique();
+
+            modelBuilder.Entity<AccountStatus>().HasData(
+                new AccountStatus { Id = AccountStatusIds.Pending, Name = "Pending" },
+                new AccountStatus { Id = AccountStatusIds.Approved, Name = "Approved" },
+                new AccountStatus { Id = AccountStatusIds.Declined, Name = "Declined" });
+
             modelBuilder.Entity<ApplicationUser>()
-                .Property(u => u.AccountStatus)
-                .HasMaxLength(20)
-                .HasDefaultValue("Approved");
+                .HasOne(u => u.AccountStatusRef)
+                .WithMany()
+                .HasForeignKey(u => u.AccountStatusId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ---------- Positions (lookup table; Employees.Position → Positions.Name) ----------
+            // (Name is the key the FK points to, so it is unique.)
+            modelBuilder.Entity<Employee>()
+                .HasOne<Position>()
+                .WithMany()
+                .HasForeignKey(e => e.Position)
+                .HasPrincipalKey(p => p.Name)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // ---------- Decision reasons (lookup table) ----------
+            modelBuilder.Entity<DecisionReason>()
+                .HasIndex(r => r.Name)
+                .IsUnique();
+
+            modelBuilder.Entity<DecisionReason>().HasData(
+                Employee_Leave_and_Overtime_Management_System.Services.Rules.RequestRules.DecisionReasons
+                    .Select((name, i) => new DecisionReason { Id = i + 1, Name = name })
+                    .ToArray());
+
+            // ---------- Request history ----------
+            modelBuilder.Entity<RequestHistory>()
+                .HasIndex(h => new { h.RequestType, h.RequestId });
+
+            modelBuilder.Entity<RequestHistory>()
+                .HasOne(h => h.Status)
+                .WithMany()
+                .HasForeignKey(h => h.StatusId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<RequestHistory>()
+                .HasOne(h => h.ActedBy)
+                .WithMany()
+                .HasForeignKey(h => h.ActedById)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<RequestHistory>()
+                .HasOne(h => h.Reason)
+                .WithMany()
+                .HasForeignKey(h => h.ReasonId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<Department>()
                 .HasKey(e => e.Id);

@@ -61,12 +61,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
-                    b.Property<string>("AccountStatus")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
-                        .HasDefaultValue("Approved");
+                    b.Property<int>("AccountStatusId")
+                        .HasColumnType("int");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -129,6 +125,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountStatusId");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -137,6 +135,172 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.AccountStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("AccountStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Pending"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Approved"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Declined"
+                        });
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.DecisionReason", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("DecisionReasons");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Coverage conflict"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Not enough leave credits"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Dates overlap another request"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Incomplete or unclear details"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Missing supporting document"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Filed too late"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "Other"
+                        });
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Position", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Name");
+
+                    b.ToTable("Positions");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.RequestHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ActedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ActedById")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int?>("ReasonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<int>("StatusId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActedById");
+
+                    b.HasIndex("ReasonId");
+
+                    b.HasIndex("StatusId");
+
+                    b.HasIndex("RequestType", "RequestId");
+
+                    b.ToTable("RequestHistories");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Department", b =>
@@ -206,6 +370,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("ApplicationUserId");
 
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("Position");
 
                     b.ToTable("Employees");
                 });
@@ -562,11 +728,28 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.ToTable("AspNetUserRoles", (string)null);
                 });
 
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", b =>
+                {
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.AccountStatus", "AccountStatusRef")
+                        .WithMany()
+                        .HasForeignKey("AccountStatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AccountStatusRef");
+                });
+
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Employee", b =>
                 {
                     b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "ApplicationUser")
                         .WithMany()
                         .HasForeignKey("ApplicationUserId");
+
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.Position", null)
+                        .WithMany()
+                        .HasForeignKey("Position")
+                        .HasPrincipalKey("Name")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.Department", "Department")
                         .WithMany("Employees")
@@ -672,6 +855,31 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("RequestStatus");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.RequestHistory", b =>
+                {
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "ActedBy")
+                        .WithMany()
+                        .HasForeignKey("ActedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.DecisionReason", "Reason")
+                        .WithMany()
+                        .HasForeignKey("ReasonId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.RequestStatus", "Status")
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ActedBy");
+
+                    b.Navigation("Reason");
+
+                    b.Navigation("Status");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.UserPreference", b =>

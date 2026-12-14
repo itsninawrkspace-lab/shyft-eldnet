@@ -147,7 +147,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             {
                 // Sign-ups that still need a decision.
                 var pending = await _userManager.Users
-                    .Where(u => u.AccountStatus == "Pending")
+                    .Where(u => u.AccountStatusId == AccountStatusIds.Pending)
                     .ToListAsync();
 
                 var signUps = await _db.ActivityLogs
@@ -206,20 +206,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
                 if (employee != null)
                 {
-                    var myName = $"{user.FirstName} {user.LastName}".Trim();
-
-                    // Names of HR staff, to tell who made each decision.
-                    var hrNames = (await _userManager.GetUsersInRoleAsync("HR"))
-                        .Select(u => $"{u.FirstName} {u.LastName}".Trim())
+                    // HR staff, to tell who made each decision.
+                    var hrIds = (await _userManager.GetUsersInRoleAsync("HR"))
+                        .Select(u => u.Id)
                         .ToHashSet();
 
-                    // Every request's history (the Activity Log rows tagged "[leave#5]" etc.).
-                    var requestLogs = detailed
-                        ? await _db.ActivityLogs
-                            .Where(l => l.Description.Contains("#") && l.Description.Contains("["))
-                            .OrderBy(l => l.CreatedAt)
+                    // Every request's steps (the RequestHistory table), for the progress bars.
+                    var allSteps = detailed
+                        ? await _db.RequestHistories
+                            .Include(h => h.ActedBy)
+                            .OrderBy(h => h.ActedAt).ThenBy(h => h.Id)
                             .ToListAsync()
-                        : new List<ActivityLog>();
+                        : new List<RequestHistory>();
 
                     // What reviewers did with my requests.
                     var mine = await center.LoadAsync(new[] { employee.Id });
@@ -230,32 +228,32 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         ? await new LeaveLedger(_db).CreditsAsync(new[] { employee.Id })
                         : new List<LeaveCredit>();
 
-                    var decisions = await _db.ActivityLogs
-                        .Where(l => l.CreatedAt >= since && l.PerformedBy != myName &&
-                                    (l.Action.EndsWith(" Approved") || l.Action.EndsWith(" Rejected") ||
-                                     l.Action.EndsWith(" Returned") || l.Action.EndsWith(" Recommended") ||
-                                     l.Action.EndsWith(" Not Recommended")))
+                    // Decisions on my requests made by someone else (RequestHistory).
+                    var decisionActions = new[] { "Approved", "Rejected", "Returned", "Recommended", "Not Recommended" };
+                    var decisions = await _db.RequestHistories
+                        .Include(h => h.ActedBy)
+                        .Include(h => h.Reason)
+                        .Where(h => h.ActedAt >= since && h.ActedById != null && h.ActedById != user.Id &&
+                                    decisionActions.Contains(h.Action))
                         .ToListAsync();
 
-                    foreach (var log in decisions)
+                    foreach (var step in decisions)
                     {
-                        var hit = tags.Keys.FirstOrDefault(t => log.Description.Contains(t));
-                        if (hit == null) continue;
+                        if (!tags.TryGetValue(RequestCenter.Tag(step.RequestType, step.RequestId), out var r))
+                            continue;
 
-                        var r = tags[hit];
-                        var notRec = log.Action.EndsWith(" Not Recommended");
-                        var rec = !notRec && log.Action.EndsWith(" Recommended");
+                        var actorName = RequestHistoryWriter.NameOf(step);
+                        var notRec = step.Action == "Not Recommended";
+                        var rec = step.Action == "Recommended";
                         var what = notRec ? "recommended rejecting"
                                  : rec ? "reviewed and sent to HR"
-                                 : log.Action.EndsWith(" Approved") ? "approved"
-                                 : log.Action.EndsWith(" Rejected") ? "rejected"
+                                 : step.Action == "Approved" ? "approved"
+                                 : step.Action == "Rejected" ? "rejected"
                                  : "returned for revision";
                         var badge = notRec ? "Not Recommended"
                                   : rec ? "Recommended"
-                                  : log.Action.EndsWith(" Approved") ? "Approved"
-                                  : log.Action.EndsWith(" Rejected") ? "Rejected"
-                                  : "Returned";
-                        var by = hrNames.Contains(log.PerformedBy) ? "HR" : "Dept Head";
+                                  : step.Action;   // Approved / Rejected / Returned
+                        var by = hrIds.Contains(step.ActedById!) ? "HR" : "Dept Head";
 
                         var kindWord = r.Kind.ToLowerInvariant();   // leave | overtime | undertime
                         var byText = by == "HR" ? "HR" : "your department head";
@@ -290,23 +288,23 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                             _ => "Nothing is deducted until HR approves the request."
                         };
 
-                        var item = new Item(log.CreatedAt,
-                            $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When}).")
+                        var item = new Item(step.ActedAt,
+                            $"{actorName} {what} your {r.Title.ToLowerInvariant()} request ({r.When}).")
                         {
                             Headline = headline,
                             IntroLead = $"Hi {user.FirstName}, your {r.Title.ToLowerInvariant()} request for ",
                             IntroDates = r.When,
                             IntroTail = tail,
-                            Reason = RequestRules.ReasonIn(RequestCenter.Untag(log.Description)),
+                            Reason = step.Reason?.Name,
                             Closing = closing,
                             Badge = badge,
                             By = by,
                             Link = $"/Requests/Details/{r.Id}?kind={r.Kind}",
                             LinkText = "View request details",
                             NoteFrom = by,
-                            Note = RemarksOf(log.Description),
-                            Steps = detailed ? StepsOf(r, requestLogs, hrNames, log.CreatedAt) : new(),
-                            Facts = detailed ? FactsOf(r, log.CreatedAt, types, credits, employee.Id) : new()
+                            Note = step.Remarks,
+                            Steps = detailed ? StepsOf(r, allSteps, hrIds, step.ActedAt) : new(),
+                            Facts = detailed ? FactsOf(r, step.ActedAt, types, credits, employee.Id) : new()
                         };
 
                         items.Add(item);
@@ -339,7 +337,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                 Badge = "Waiting",
                                 Link = $"/Requests/Details/{r.Id}?kind={r.Kind}",
                                 LinkText = role == "HR" ? "Review and decide" : "Review request",
-                                Steps = detailed ? StepsOf(r, requestLogs, hrNames, DateTime.Now) : new(),
+                                Steps = detailed ? StepsOf(r, allSteps, hrIds, DateTime.Now) : new(),
                                 Facts = detailed ? facts : new()
                             });
                         }
@@ -353,53 +351,48 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 .ToList();
         }
 
-        // The text after "Remarks: " in a decision log, without the request tag.
-        private static string? RemarksOf(string description)
-        {
-            var text = RequestCenter.Untag(description);
-            var label = "Remarks: ";
-            var at = text.IndexOf(label, StringComparison.Ordinal);
-            if (at < 0) { label = "Reason: "; at = text.IndexOf(label, StringComparison.Ordinal); }   // HR rejections
-            if (at < 0) return null;
-            var note = text[(at + label.Length)..].Trim();
-            return note.Length == 0 ? null : note;
-        }
-
         // Submitted → Department Head → HR, as things stood at "asOf".
         // Tone: done (yellow), ok (green), bad (red), warn (orange), wait / skip (grey).
-        private static List<NotifStep> StepsOf(RequestCenter.Req r, List<ActivityLog> allLogs,
-                                               HashSet<string> hrNames, DateTime asOf)
+        private static List<NotifStep> StepsOf(RequestCenter.Req r, List<RequestHistory> allSteps,
+                                               HashSet<string> hrIds, DateTime asOf)
         {
-            var tag = r.Tag;
             var head = new NotifStep("Department Head", "Waiting for review", "wait");
             var hr = new NotifStep("HR", "Waiting for decision", "wait");
 
-            foreach (var l in allLogs.Where(l => l.CreatedAt <= asOf && l.Description.Contains(tag)))
+            foreach (var s in allSteps.Where(s => s.ActedAt <= asOf && s.RequestType == r.Kind && s.RequestId == r.Id))
             {
-                var isHr = hrNames.Contains(l.PerformedBy);
+                var isHr = s.ActedById != null && hrIds.Contains(s.ActedById);
+                var name = RequestHistoryWriter.NameOf(s);
 
-                if (l.Action.EndsWith(" Resubmitted"))
+                switch (s.Action)
                 {
-                    head = new NotifStep("Department Head", "Waiting for review", "wait");
-                    hr = new NotifStep("HR", "Waiting for decision", "wait");
+                    case "Resubmitted":
+                        head = new NotifStep("Department Head", "Waiting for review", "wait");
+                        hr = new NotifStep("HR", "Waiting for decision", "wait");
+                        break;
+                    case "Not Recommended":
+                        head = new NotifStep("Department Head", "Recommended rejection", "bad");
+                        break;
+                    case "Recommended":
+                        head = new NotifStep("Department Head", "Recommended approval", "ok");
+                        break;
+                    case "Sent to HR":
+                        head = new NotifStep("Department Head", "Skipped · sent to HR", "skip");
+                        break;
+                    case "Approved":
+                        hr = new NotifStep("HR", $"Approved by {name}", "ok");
+                        break;
+                    case "Rejected":
+                        hr = new NotifStep("HR", $"Rejected by {name}", "bad");
+                        break;
+                    case "Returned":
+                        if (isHr) hr = new NotifStep("HR", $"Returned by {name}", "warn");
+                        else head = new NotifStep("Department Head", "Returned for revision", "warn");
+                        break;
+                    case "Cancelled":
+                        hr = new NotifStep("HR", "Cancelled by employee", "skip");
+                        break;
                 }
-                else if (l.Action.EndsWith(" Not Recommended"))
-                    head = new NotifStep("Department Head", "Recommended rejection", "bad");
-                else if (l.Action.EndsWith(" Recommended"))
-                    head = new NotifStep("Department Head", "Recommended approval", "ok");
-                else if (l.Action.EndsWith(" Sent to HR"))
-                    head = new NotifStep("Department Head", "Skipped · sent to HR", "skip");
-                else if (l.Action.EndsWith(" Approved"))
-                    hr = new NotifStep("HR", $"Approved by {l.PerformedBy}", "ok");
-                else if (l.Action.EndsWith(" Rejected"))
-                    hr = new NotifStep("HR", $"Rejected by {l.PerformedBy}", "bad");
-                else if (l.Action.EndsWith(" Returned"))
-                {
-                    if (isHr) hr = new NotifStep("HR", $"Returned by {l.PerformedBy}", "warn");
-                    else head = new NotifStep("Department Head", "Returned for revision", "warn");
-                }
-                else if (l.Action.EndsWith(" Cancelled"))
-                    hr = new NotifStep("HR", "Cancelled by employee", "skip");
             }
 
             // HR decided without a head review (no head, head on leave, or filed by a head).

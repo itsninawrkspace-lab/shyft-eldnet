@@ -720,3 +720,67 @@ fieldset.form-section legend { font-size: 13px; font-weight: 700; letter-spacing
 .choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
 .choice input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--yellow); }
 .choice:has(input:checked) { border-color: var(--yellow); }
+
+/* ---------- About & Contact page layout ----------
+   One 8px spacing scale: 8 / 16 / 24 / 32 / 48.
+   48px between sections, 24px between cards, 24px inside cards. */
+.public-main:has(.about-page) { max-width: 1240px; padding-left: 32px; padding-right: 32px; }
+.about-page { display: flex; flex-direction: column; gap: 48px; padding-bottom: 64px; }
+.about-page > .page-head { margin-bottom: -24px; }
+.about-page .about-hero {
+    padding: 40px 48px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 48px;
+    border-radius: 20px;
+}
+.about-page .about-hero-text { max-width: 680px; gap: 16px; }
+.about-page .about-hero-text h2 { font-size: 40px; line-height: 1.1; }
+.about-page .about-hero-text p { font-size: 17px; line-height: 1.6; }
+.about-hero-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.about-version { font-size: 13px; color: var(--text-muted); padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; }
+.about-mark-wrap {
+    width: 180px; height: 180px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(255,201,0,0.16), rgba(255,201,0,0) 70%);
+}
+.about-page .about-mark { width: 132px; }
+
+.about-section { display: flex; flex-direction: column; gap: 24px; }
+.about-section-head { display: flex; flex-direction: column; gap: 6px; }
+.about-section-head h2 { font-size: 24px; margin: 0; }
+.about-section-head p { margin: 0; }
+
+.about-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.about-features .feature { padding: 24px; gap: 12px; height: 100%; }
+.about-features .feature p { margin: 0; line-height: 1.55; }
+
+/* Steps connected by one line behind them. */
+.about-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; position: relative; }
+.about-steps::before {
+    content: ""; position: absolute; top: 38px; left: 12%; right: 12%; height: 2px;
+    background: linear-gradient(90deg, var(--yellow), var(--orange)); opacity: .5;
+}
+.about-steps li { position: relative; padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.about-steps .flow-num { width: 32px; height: 32px; margin-bottom: 8px; position: relative; z-index: 1; }
+
+.about-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.about-role { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.about-role .icon-tile { margin-bottom: 8px; }
+
+/* Project + contact: equal height, contact a little wider for the form. */
+.about-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: stretch; }
+.about-panel { padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+.about-panel .panel-head { margin: 0; }
+.about-panel .about-lead { margin: -16px 0 0; }
+.author-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+.about-panel .contact-form { gap: 16px; margin-top: auto; }
+
+@media (max-width: 1100px) {
+    .about-features, .about-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .about-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .about-steps::before { display: none; }
+    .about-bottom { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .about-features, .about-roles, .about-steps, .author-grid { grid-template-columns: 1fr; }
+    .about-page .about-hero { grid-template-columns: 1fr; padding: 28px 24px; }
+    .about-mark-wrap { display: none; }
+    .about-page .about-hero-text h2 { font-size: 30px; }
+}

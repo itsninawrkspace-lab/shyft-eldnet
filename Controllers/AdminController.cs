@@ -64,6 +64,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 .Select(d => d.DepartmentName)
                 .ToList();
 
+            // Accounts made by the System Administrator that still use the
+            // default password (the person hasn't logged in and set their own yet).
+            var firstLogin = (await _dbContext.UserPreferences
+                    .Where(p => p.Name == UserPreference.DefaultPassword)
+                    .Select(p => p.UserId)
+                    .ToListAsync())
+                .ToHashSet();
+
             // Prepare the dashboard model.
             var model = new AdminDashModel
             {
@@ -76,17 +84,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                 DepartmentsWithoutHead = departmentsWithoutHead,
 
-                PendingRegistrations = users.Count(u =>
-                    u.AccountStatus == "Pending"),
+                // (Self sign-up is off, so these "requests" are new accounts
+                // waiting for their first login.)
+                PendingRegistrations = users.Count(u => u.IsActive && firstLogin.Contains(u.Id)),
 
                 Registrations = users
-                    .Where(u => u.AccountStatus == "Pending")
+                    .Where(u => u.IsActive && firstLogin.Contains(u.Id))
                     .Take(5)
                     .Select(u => new RegistrationRowModel
                     {
                         Name = (u.FirstName + " " + u.LastName).Trim(),
-                        Email = u.Email ?? "",
-                        Ago = "Awaiting approval"
+                        Email = u.EmployeeNumber ?? u.Email ?? "",
+                        Ago = "Not logged in yet"
                     })
                     .ToList(),
 
@@ -313,13 +322,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 }).ToList()
             };
 
-            model.Tabs.Add(new TabModel
+            // Self sign-up is off; the tab only shows if old sign-ups are still waiting.
+            if (pending.Count > 0)
             {
-                Label = "Registrations",
-                Count = pending.Count,
-                Selected = tab == "Registrations",
-                Url = TabUrl("Registrations")
-            });
+                model.Tabs.Add(new TabModel
+                {
+                    Label = "Registrations",
+                    Count = pending.Count,
+                    Selected = tab == "Registrations",
+                    Url = TabUrl("Registrations")
+                });
+            }
 
             var filter = groups.FirstOrDefault(g => g.Label == tab).Filter
                 ?? (_ => false);

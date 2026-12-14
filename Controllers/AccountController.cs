@@ -80,17 +80,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             if (result.Succeeded)
             {
-                if (await _userManager.IsInRoleAsync(user, "Admin"))
-                    return RedirectToAction("Index", "Admin");
+                // First login (still on the default password from the System
+                // Administrator): set a new password before anything else.
+                if (await UsesDefaultPassword(user.Id))
+                    return RedirectToAction(nameof(FirstPassword));
 
-                if (await _userManager.IsInRoleAsync(user, "HR"))
-                    return RedirectToAction("Index", "HR");
-
-                if (await _userManager.IsInRoleAsync(user, "DepartmentHead"))
-                    return RedirectToAction("Index", "DepartmentHead");
-
-                if (await _userManager.IsInRoleAsync(user, "Employee"))
-                    return RedirectToAction("Index", "Dashboard");
+                if (await DashboardFor(user) is IActionResult dashboard)
+                    return dashboard;
 
                 await _signInManager.SignOutAsync();
 
@@ -118,83 +114,117 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // =========================
-        // REGISTRATION
+        // REGISTRATION (turned off)
+        // Only the System Administrator creates accounts (User Accounts page),
+        // so the old sign-up page just goes back to the login page.
         // =========================
 
         [HttpGet]
+        [HttpPost]
         public IActionResult Register()
         {
+            TempData["ErrorMessage"] = "Accounts are created by the System Administrator. Ask them for your Employee ID.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        // =========================
+        // FIRST LOGIN: SET YOUR OWN PASSWORD
+        // GET/POST /Account/FirstPassword
+        // A new account starts with the default password; the user must
+        // replace it before reaching their dashboard (Program.cs also sends
+        // every other page here until it's done).
+        // =========================
+
+        [HttpGet]
+        public async Task<IActionResult> FirstPassword()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction(nameof(Login));
+
+            if (!await UsesDefaultPassword(user.Id))
+                return await DashboardFor(user) ?? RedirectToAction(nameof(Login));
+
+            ViewData["Name"] = user.FirstName;
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(RegisterViewModel model)
+        public async Task<IActionResult> FirstPassword(string? newPassword, string? confirmPassword)
         {
-            // Check whether the administrator has disabled registration.
-            var registrationSetting = await _dbContext.SystemSettings
-                .FirstOrDefaultAsync(s =>
-                    s.SettingKey == "AllowNewRegistrations");
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction(nameof(Login));
 
-            if (registrationSetting != null &&
-                bool.TryParse(registrationSetting.SettingValue, out bool allowed) &&
-                !allowed)
+            if (!await UsesDefaultPassword(user.Id))
+                return await DashboardFor(user) ?? RedirectToAction(nameof(Login));
+
+            ViewData["Name"] = user.FirstName;
+            var errors = new List<string>();
+
+            if (string.IsNullOrEmpty(newPassword) || string.IsNullOrEmpty(confirmPassword))
+                errors.Add("Fill in both password fields.");
+            else if (newPassword != confirmPassword)
+                errors.Add("The two passwords don’t match.");
+            else if (await _userManager.CheckPasswordAsync(user, newPassword))
+                errors.Add("Choose a password that’s different from the default one.");
+            else
             {
-                TempData["ErrorMessage"] =
-                    "New registrations are currently disabled by the administrator.";
-
-                return RedirectToAction(nameof(Login));
-            }
-
-            if (!ModelState.IsValid)
-                return View(model);
-
-            var user = new ApplicationUser
-            {
-                UserName = model.Email.Trim(),
-                Email = model.Email.Trim(),
-                FirstName = model.FirstName.Trim(),
-                LastName = model.LastName.Trim(),
-
-                // Admin assigns the employee number during approval.
-                EmployeeNumber = null,
-
-                // New registrations must wait for approval.
-                IsActive = false,
-                AccountStatus = "Pending"
-            };
-
-            var result = await _userManager.CreateAsync(
-                user,
-                model.Password);
-
-            if (result.Succeeded)
-            {
-                _dbContext.ActivityLogs.Add(new ActivityLog
+                // The password rules (8+ characters, upper, lower, number) are checked
+                // first, so the old password is only removed when the new one is valid.
+                foreach (var validator in _userManager.PasswordValidators)
                 {
-                    Action = "New Account Registration",
-                    Description = $"Registration submitted by {user.FirstName} {user.LastName}. Awaiting administrator approval.",
-                    PerformedBy = user.Email ?? "New User",
-                    CreatedAt = DateTime.Now
-                });
-
-                await _dbContext.SaveChangesAsync();
-
-                TempData["SuccessMessage"] =
-                    "Registration submitted successfully. Please wait for Administrator approval.";
-
-                return RedirectToAction(nameof(Login));
+                    var check = await validator.ValidateAsync(_userManager, user, newPassword);
+                    errors.AddRange(check.Errors.Select(e => e.Description));
+                }
             }
 
-            foreach (var error in result.Errors)
+            if (errors.Count > 0)
             {
-                ModelState.AddModelError(
-                    string.Empty,
-                    error.Description);
+                ViewData["Error"] = string.Join(" ", errors.Distinct());
+                return View();
             }
 
-            return View(model);
+            await _userManager.RemovePasswordAsync(user);
+            var added = await _userManager.AddPasswordAsync(user, newPassword!);
+
+            if (!added.Succeeded)
+            {
+                ViewData["Error"] = string.Join(" ", added.Errors.Select(e => e.Description));
+                return View();
+            }
+
+            var flag = await _dbContext.UserPreferences.FirstOrDefaultAsync(p =>
+                p.UserId == user.Id && p.Name == UserPreference.DefaultPassword);
+            if (flag != null) _dbContext.UserPreferences.Remove(flag);
+
+            _dbContext.ActivityLogs.Add(new ActivityLog
+            {
+                Action = "Account Password Changed",
+                Description = $"{user.FirstName} {user.LastName} set their own password at first login",
+                PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                CreatedAt = DateTime.Now
+            });
+            await _dbContext.SaveChangesAsync();
+
+            // A new password changes the security stamp; keep this session signed in.
+            await _signInManager.RefreshSignInAsync(user);
+
+            TempData["Toast"] = "Your password is set. Welcome to Shyft!";
+            return await DashboardFor(user) ?? RedirectToAction(nameof(Login));
         }
+
+        // The dashboard for the user's role, or null if they have no role.
+        private async Task<IActionResult?> DashboardFor(ApplicationUser user)
+        {
+            if (await _userManager.IsInRoleAsync(user, "Admin")) return RedirectToAction("Index", "Admin");
+            if (await _userManager.IsInRoleAsync(user, "HR")) return RedirectToAction("Index", "HR");
+            if (await _userManager.IsInRoleAsync(user, "DepartmentHead")) return RedirectToAction("Index", "DepartmentHead");
+            if (await _userManager.IsInRoleAsync(user, "Employee")) return RedirectToAction("Index", "Dashboard");
+            return null;
+        }
+
+        private Task<bool> UsesDefaultPassword(string userId) =>
+            _dbContext.UserPreferences.AnyAsync(p => p.UserId == userId && p.Name == UserPreference.DefaultPassword);
 
         // =========================
         // LOGOUT

@@ -5,7 +5,6 @@
     // In front-end preview mode the form posts to the sample-data login instead.
     var preview = ViewData["Preview"] is true;
     var action = preview ? "/Preview/Login" : Url.Action("Login", "Account");
-    var registerUrl = preview ? "/Preview/Register" : Url.Action("Register", "Account");
     var aboutUrl = preview ? "/Preview/About" : "/Me/About";
     var success = TempData["SuccessMessage"] as string;
     var error = TempData["ErrorMessage"] as string;}
@@ -48,8 +47,7 @@
     <button type="submit" class="btn btn-primary btn-block btn-lg">Log in</button>
 
     <p class="muted small center">
-        No account yet? <a href="@registerUrl" class="link">Create an account</a>.
-        Your System Administrator approves it before you can log in.
+        No account yet? Your System Administrator creates it and gives you your Employee ID.
     </p>
 
     @* About & Contact sits outside the system, so anyone can open it before logging in. *@

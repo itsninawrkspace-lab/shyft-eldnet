@@ -222,6 +222,41 @@ if (frontEndPreview)
 app.UseRouting();
 
 app.UseAuthentication();
+
+// FIRST LOGIN: until a new account replaces the default password, every page
+// (except the set-password page, logging out and files like CSS) goes to
+// /Account/FirstPassword. The flag is the "DefaultPassword" row in UserPreferences.
+if (!frontEndPreview)
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            var path = (context.Request.Path.Value ?? "").ToLowerInvariant();
+            var allowed = path.StartsWith("/account/firstpassword") ||
+                          path.StartsWith("/account/logout") ||
+                          path.StartsWith("/account/login") ||
+                          Path.HasExtension(path);
+
+            var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+            if (!allowed && userId != null)
+            {
+                var db = context.RequestServices.GetRequiredService<EmploymentLeaveAndOvertimeManagementDbContext>();
+
+                if (await db.UserPreferences.AnyAsync(p =>
+                        p.UserId == userId && p.Name == UserPreference.DefaultPassword))
+                {
+                    context.Response.Redirect("/Account/FirstPassword");
+                    return;
+                }
+            }
+        }
+
+        await next();
+    });
+}
+
 app.UseAuthorization();
 
 app.MapStaticAssets();

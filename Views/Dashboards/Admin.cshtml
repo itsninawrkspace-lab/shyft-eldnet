@@ -7,7 +7,7 @@
     // Real (database) pages for when preview mode is off.
     var accountsUrl = preview ? "/Preview/Accounts" : "/Admin/UserAccounts";
     var createUrl = preview ? "/Preview/Accounts?create=true" : "/Admin/CreateAccount";
-    var requestsUrl = preview ? "/Preview/Accounts?tab=Registrations" : "/Admin/PendingRegistrations";
+    var requestsUrl = preview ? "/Preview/Accounts?tab=Registrations" : "/Admin/UserAccounts";
     var departmentsUrl = preview ? "/Preview/Departments" : "/Departments/Index";
     var logsUrl = preview ? "/Preview/Logs" : "/AdminTools/ActivityLogs";
     var noHead = Model.DepartmentsWithoutHead;
@@ -26,9 +26,9 @@
             <span class="muted small">@Model.ActiveAccounts active · @inactive inactive</span>
         </a>
         <a class="card stat-card stat-link @(Model.PendingRegistrations > 0 ? "stat-card-warning" : "")" href="@requestsUrl">
-            <div class="stat-label"><span class="icon-tile @(Model.PendingRegistrations > 0 ? "icon-tile-yellow" : "")">@ShyftIcons.Get("clock")</span>Account Requests</div>
+            <div class="stat-label"><span class="icon-tile @(Model.PendingRegistrations > 0 ? "icon-tile-yellow" : "")">@ShyftIcons.Get("clock")</span>Waiting for First Login</div>
             <span class="stat-value">@Model.PendingRegistrations</span>
-            <span class="small">@(Model.PendingRegistrations > 0 ? "Waiting for your approval" : "No sign-ups waiting")</span>
+            <span class="small">@(Model.PendingRegistrations > 0 ? "Still on the default password" : "Everyone has set their password")</span>
         </a>
         <a class="card stat-card stat-link" href="@departmentsUrl">
             <div class="stat-label"><span class="icon-tile">@ShyftIcons.Get("building")</span>Departments</div>
@@ -54,11 +54,11 @@
 
 <div class="two-col">
     <section class="card panel panel-wide" aria-labelledby="rq">
-        <div class="panel-head"><h2 id="rq">Account Requests</h2><a href="@requestsUrl" class="linklike">Review All</a></div>
+        <div class="panel-head"><h2 id="rq">New Accounts</h2><a href="@requestsUrl" class="linklike">View All</a></div>
         <ul class="list">
             @if (!Model.Registrations.Any())
             {
-                <li class="empty">No one is waiting. New sign-ups from the Create account page show up here.</li>
+                <li class="empty">Everyone has logged in and set their own password. Accounts you create show up here until then.</li>
             }
             @foreach (var r in Model.Registrations)
             {
@@ -67,7 +67,7 @@
                     <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email</span></div>
                     <div class="list-row-end">
                         <span class="muted xsmall">@r.Ago</span>
-                        <a href="@requestsUrl" class="btn btn-outline-plain btn-sm">Review</a>
+                        <a href="@requestsUrl" class="btn btn-outline-plain btn-sm">View</a>
                     </div>
                 </li>
             }

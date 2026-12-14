@@ -1,5 +1,9 @@
-@* Log in / Create account pages: the prototype's split screen.
-   Left: black brand panel. Right: the page's form card (RenderBody). *@
+@* Log in / first-login pages: the prototype's split screen.
+   Left: black brand panel (with About and Contact at the top). Right: the page's form card (RenderBody). *@
+@{
+    // About & Contact is one page outside the system; Contact jumps to its form.
+    var aboutUrl = ViewData["Preview"] is true ? "/Preview/About" : "/Me/About";
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,7 +16,13 @@
 <body>
     <div class="login">
         <section class="login-brand" aria-label="About shyft.">
-            <span class="login-eyebrow">Employee Leave &amp; Overtime System</span>
+            <header class="login-top">
+                <span class="login-eyebrow">Employee Leave &amp; Overtime System</span>
+                <nav class="login-nav" aria-label="About shyft.">
+                    <a href="@aboutUrl">About</a>
+                    <a href="@(aboutUrl)#contact">Contact</a>
+                </nav>
+            </header>
             <div class="login-hero">
                 <img src="~/images/shyft-mark-dark.png" alt="" class="login-mark" />
                 <div>

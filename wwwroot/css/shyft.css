@@ -297,6 +297,17 @@ a:hover { color: var(--charcoal); }
     background: linear-gradient(90deg, var(--orange), var(--yellow));
 }
 .login-eyebrow { font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #BDB8B2; }
+
+/* About / Contact links at the top of the brand panel (outside the system). */
+.login-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.login-nav { display: flex; gap: 28px; }
+.login-nav a {
+    color: var(--white); font-size: 17px; font-weight: 600; text-decoration: none;
+    padding-bottom: 4px; border-bottom: 3px solid rgba(255,255,255,0.85);
+    transition: color .15s, border-color .15s;
+}
+.login-nav a:hover { color: var(--yellow); border-color: var(--yellow); }
+.login-nav a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; border-radius: 2px; }
 .login-hero { display: flex; flex-direction: column; gap: 28px; }
 .login-brand > * { position: relative; z-index: 1; }
 .login-mark { width: 220px; max-width: 60%; height: auto; }
@@ -318,7 +329,6 @@ a:hover { color: var(--charcoal); }
     display: flex; flex-direction: column; gap: 22px;
 }
 .login-card h1 { font-size: 32px; letter-spacing: -0.01em; margin-bottom: 6px; }
-.login-about { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
 .login-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 

@@ -249,6 +249,7 @@ if (!frontEndPreview)
             var allowed = path.StartsWith("/account/firstpassword") ||
                           path.StartsWith("/account/logout") ||
                           path.StartsWith("/account/login") ||
+                          path.StartsWith("/me/about") ||
                           Path.HasExtension(path);
 
             var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

@@ -58,6 +58,10 @@
             }
         </select>
         <span asp-validation-for="LeaveTypeId" class="field-error"></span>
+        @if (Model.HiddenTypes > 0)
+        {
+            <span class="muted xsmall">Only the leave types you can file are listed (e.g. Maternity Leave is for female employees, Paternity Leave for married male employees).</span>
+        }
     </div>
 
     <div class="date-row">
@@ -73,6 +77,7 @@
     <span asp-validation-for="StartDate" class="field-error"></span>
     <span asp-validation-for="EndDate" class="field-error"></span>
     <p class="days-preview" id="days-preview" aria-live="polite"></p>
+    <p class="muted xsmall">Weekends and holidays don’t count as leave days.</p>
 
     <div class="field">
         <label asp-for="Reason"></label>
@@ -88,17 +93,32 @@
 
 @section Scripts {
     <script>
-        // Shows "3 days" under the dates and keeps "To" from going before "From".
+        // Shows "3 working days" under the dates and keeps "To" from going before "From".
+        // Weekends and holidays are skipped, the same way the server counts.
         (function () {
             const from = document.getElementById('StartDate');
             const to = document.getElementById('EndDate');
             const out = document.getElementById('days-preview');
+            const holidays = new Set(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Holidays)));
+
+            function workingDays(a, b) {
+                let n = 0;
+                const d = new Date(a + 'T00:00:00'), end = new Date(b + 'T00:00:00');
+                for (; d <= end; d.setDate(d.getDate() + 1)) {
+                    const day = d.getDay();
+                    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                    if (day !== 0 && day !== 6 && !holidays.has(key)) n++;
+                }
+                return n;
+            }
 
             function update() {
                 if (from.value) to.min = from.value;
                 if (!from.value || !to.value || to.value < from.value) { out.textContent = ''; return; }
-                const days = Math.round((Date.parse(to.value) - Date.parse(from.value)) / 864e5) + 1;
-                out.innerHTML = 'Length: <strong>' + days + (days === 1 ? ' day' : ' days') + '</strong>';
+                const days = workingDays(from.value, to.value);
+                out.innerHTML = days === 0
+                    ? 'These dates are all weekends or holidays.'
+                    : 'Counts as <strong>' + days + (days === 1 ? ' working day' : ' working days') + '</strong>';
             }
 
             from.addEventListener('change', function () {

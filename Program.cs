@@ -108,9 +108,12 @@ using (var scope = app.Services.CreateScope())
     var defaultLeaveTypes = new[]
     {
         new LeaveType { LeaveName = "Vacation Leave", Description = "Planned time off.", DefaultDays = 15 },
-        new LeaveType { LeaveName = "Sick Leave", Description = "Illness or medical appointments.", DefaultDays = 15 },
+        new LeaveType { LeaveName = "Sick Leave", Description = "Illness or medical appointments.", DefaultDays = 15, DocumentAfterDays = 3 },
         new LeaveType { LeaveName = "Emergency Leave", Description = "Urgent personal or family matters.", DefaultDays = 3 },
-        new LeaveType { LeaveName = "Maternity Leave", Description = "Childbirth or pregnancy (RA 11210: 105 days).", DefaultDays = 105 }
+        new LeaveType { LeaveName = "Maternity Leave", Description = "Childbirth or pregnancy (RA 11210: 105 days).", DefaultDays = 105, EligibleSex = Sexes.Female, DocumentAfterDays = 1 },
+        new LeaveType { LeaveName = "Paternity Leave", Description = "For married fathers when their wife gives birth (RA 8187: 7 days).", DefaultDays = 7, EligibleSex = Sexes.Male, MarriedOnly = true },
+        new LeaveType { LeaveName = "Solo Parent Leave", Description = "Parental leave for solo parents (RA 8972 as amended: 7 days).", DefaultDays = 7, SoloParentOnly = true },
+        new LeaveType { LeaveName = "Service Incentive Leave", Description = "Yearly leave after one year of service (Labor Code: 5 days).", DefaultDays = 5 }
     };
 
     foreach (var type in defaultLeaveTypes)

@@ -1,5 +1,6 @@
 ﻿using Employee_Leave_and_Overtime_Management_System.Models;
 using Employee_Leave_and_Overtime_Management_System.Models.Request;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using EmploymentLeaveAndOvertimeManagement.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -189,6 +190,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 leaveType = await _db.LeaveTypes.FindAsync(model.LeaveTypeId.Value);
                 if (leaveType == null)
                     ModelState.AddModelError(nameof(model.LeaveTypeId), "That leave type no longer exists.");
+                else if (LeaveRules.WhyNotEligible(leaveType, employee) is string notEligible)
+                {
+                    // Maternity: female · Paternity: married male · Solo Parent: solo parents.
+                    ModelState.AddModelError(nameof(model.LeaveTypeId), notEligible);
+                    leaveType = null;
+                }
             }
 
             var datesOk = model.StartDate.HasValue && model.EndDate.HasValue;
@@ -240,7 +247,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var available = balance.RemainingDays - held;
                 var requested = DaysBetween(start, end);
 
-                if (requested > available)
+                if (requested == 0)
+                {
+                    ModelState.AddModelError(nameof(model.StartDate),
+                        "These dates are all weekends or holidays. Pick at least one working day.");
+                }
+                else if (requested > available)
                 {
                     ModelState.AddModelError(nameof(model.LeaveTypeId),
                         $"Not enough credits: {available:0.#} {leaveType.LeaveName} day(s) left after your pending requests.");
@@ -347,9 +359,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // Helpers
         // ---------------------------------------------------------------
 
-        // Calendar days, both ends included (Mon–Wed = 3 days).
-        private static int DaysBetween(DateTime start, DateTime end)
-            => (end.Date - start.Date).Days + 1;
+        // Working days, both ends included: weekends and holidays (the Holidays
+        // table HR manages) don't count. Fri → Mon = 2 days.
+        private int DaysBetween(DateTime start, DateTime end)
+            => LeaveRules.WorkingDays(start, end, Holidays);
+
+        private HashSet<DateTime>? _holidays;
+        private HashSet<DateTime> Holidays => _holidays ??= _db.Holidays.AsNoTracking()
+            .Select(h => h.Date).ToList()
+            .Select(d => d.Date).ToHashSet();
 
         // Finds the Employee row for the logged-in user: by the account link
         // first, then by email for older records that have no link yet.
@@ -433,7 +451,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
         private async Task FillFormDataAsync(LeaveRequestFormViewModel model, Employee employee)
         {
-            var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
+            var allTypes = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
+
+            // Only the leave types this employee may file (Philippine law).
+            var types = allTypes.Where(t => LeaveRules.IsEligible(t, employee)).ToList();
+            model.HiddenTypes = allTypes.Count - types.Count;
+            model.Holidays = Holidays.Select(d => d.ToString("yyyy-MM-dd")).ToList();
 
             model.LeaveTypes = new List<LeaveTypeOption>();
             foreach (var type in types)

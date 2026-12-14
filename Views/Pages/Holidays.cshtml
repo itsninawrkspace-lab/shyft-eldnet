@@ -1,0 +1,81 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.HolidaysPageModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Holidays";
+}
+
+<div class="page-head">
+    <div>
+        <h2>Holidays</h2>
+        <p>Leave days skip weekends and these dates. A Friday-to-Monday leave counts 2 days, not 4.</p>
+    </div>
+    <div class="year-nav" role="group" aria-label="Year">
+        <a class="btn btn-outline-plain btn-sm" href="/HR/Holidays?year=@(Model.Year - 1)" aria-label="Previous year">‹ @(Model.Year - 1)</a>
+        <span class="strong">@Model.Year</span>
+        <a class="btn btn-outline-plain btn-sm" href="/HR/Holidays?year=@(Model.Year + 1)" aria-label="Next year">@(Model.Year + 1) ›</a>
+    </div>
+</div>
+
+@if (TempData["Error"] is string err)
+{
+    <div class="notice notice-error" role="alert">@err</div>
+}
+
+<div class="two-col">
+    <section class="card panel panel-wide" aria-labelledby="hl">
+        <div class="panel-head"><h2 id="hl">@Model.Year holidays</h2><span class="muted small">@Model.Holidays.Count days</span></div>
+        @if (!Model.Holidays.Any())
+        {
+            <p class="empty">No holidays for @Model.Year yet. Add them on the right.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Day</th>
+                            <th scope="col">Holiday</th>
+                            <th scope="col"><span class="sr-only">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in Model.Holidays)
+                        {
+                            var weekend = h.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                            <tr>
+                                <td class="strong">@h.Date.ToString("MMM d")</td>
+                                <td class="muted">@h.Date.ToString("dddd")@(weekend ? " · weekend" : "")</td>
+                                <td>@h.Name</td>
+                                <td>
+                                    <form method="post" action="/HR/DeleteHoliday/@h.Id" data-name="@h.Name" onsubmit="return confirm('Remove ' + this.dataset.name + ' from the holidays?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-plain btn-sm">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card panel panel-narrow" aria-labelledby="ah">
+        <div class="panel-head"><h2 id="ah">Add a holiday</h2></div>
+        <form method="post" action="/HR/AddHoliday" class="stack">
+            @Html.AntiForgeryToken()
+            <div class="field">
+                <label for="h-date">Date</label>
+                <input id="h-date" name="date" type="date" required value="@(new DateTime(Model.Year, DateTime.Today.Month, 1).ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="field">
+                <label for="h-name">Name</label>
+                <input id="h-name" name="name" maxlength="100" placeholder="e.g. Eid'l Fitr" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Add Holiday</button>
+            <p class="muted xsmall">Add special days the government announces during the year (e.g. Eid'l Fitr, Eid'l Adha, local holidays).</p>
+        </form>
+    </section>
+</div>

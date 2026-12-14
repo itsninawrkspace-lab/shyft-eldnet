@@ -109,6 +109,19 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string? Error { get; set; }
     }
 
+    public class HolidaysPageModel
+    {
+        public int Year { get; set; }
+        public List<HolidayRowModel> Holidays { get; set; } = new();
+    }
+
+    public class HolidayRowModel
+    {
+        public int Id { get; set; }
+        public DateTime Date { get; set; }
+        public string Name { get; set; } = "";
+    }
+
     public class LeaveTypeRowModel
     {
         public int Id { get; set; }
@@ -116,6 +129,7 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public decimal DefaultDays { get; set; }
         public decimal UsedByAll { get; set; }
         public int RequestCount { get; set; }                       // requests of this type, any status
+        public string WhoFor { get; set; } = "Employees";           // Philippine law eligibility
         // A type that has been filed or used is kept for the records.
         public bool CanDelete => RequestCount == 0 && UsedByAll == 0;
     }

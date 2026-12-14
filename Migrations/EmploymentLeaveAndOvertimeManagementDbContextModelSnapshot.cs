@@ -303,6 +303,49 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.ToTable("RequestHistories");
                 });
 
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.CivilStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("CivilStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Single"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Married"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Widowed"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Separated"
+                        });
+                });
+
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -336,6 +379,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<string>("ApplicationUserId")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<int?>("CivilStatusId")
+                        .HasColumnType("int");
+
                     b.Property<int>("DepartmentId")
                         .HasColumnType("int");
 
@@ -361,19 +407,52 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool>("IsSoloParent")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Position")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
+                    b.Property<string>("Sex")
+                        .HasMaxLength(6)
+                        .HasColumnType("varchar(6)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicationUserId");
+
+                    b.HasIndex("CivilStatusId");
 
                     b.HasIndex("DepartmentId");
 
                     b.HasIndex("Position");
 
                     b.ToTable("Employees");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Holiday", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date")
+                        .IsUnique();
+
+                    b.ToTable("Holidays");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveBalance", b =>
@@ -442,6 +521,19 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
+
+                    b.Property<int?>("DocumentAfterDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EligibleSex")
+                        .HasMaxLength(6)
+                        .HasColumnType("varchar(6)");
+
+                    b.Property<bool>("MarriedOnly")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("SoloParentOnly")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("LeaveName")
                         .IsRequired()
@@ -745,6 +837,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .WithMany()
                         .HasForeignKey("ApplicationUserId");
 
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.CivilStatus", "CivilStatus")
+                        .WithMany()
+                        .HasForeignKey("CivilStatusId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.Position", null)
                         .WithMany()
                         .HasForeignKey("Position")
@@ -758,6 +855,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .IsRequired();
 
                     b.Navigation("ApplicationUser");
+
+                    b.Navigation("CivilStatus");
 
                     b.Navigation("Department");
                 });

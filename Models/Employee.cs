@@ -39,6 +39,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         // Navigation property
         public Department? Department { get; set; }
 
+        // For leave eligibility (Maternity, Paternity, Solo Parent).
+        [StringLength(6)]
+        public string? Sex { get; set; }                 // "Female" / "Male"
+
+        public int? CivilStatusId { get; set; }          // FK → CivilStatuses
+        public CivilStatus? CivilStatus { get; set; }
+
+        public bool IsSoloParent { get; set; }
+
         public ICollection<LeaveCredit> LeaveCredits { get; set; }
             = new List<LeaveCredit>();
 

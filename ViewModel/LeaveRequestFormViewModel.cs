@@ -29,6 +29,12 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         // Filled by the controller for display only (not posted back).
         public List<LeaveTypeOption> LeaveTypes { get; set; } = new();
         public string RouteNote { get; set; } = string.Empty;
+
+        // Holidays ("yyyy-MM-dd") so the form can show working days as you pick dates.
+        public List<string> Holidays { get; set; } = new();
+
+        // Leave types hidden because the employee isn't eligible (e.g. Paternity Leave).
+        public int HiddenTypes { get; set; }
         public string? ReturnNote { get; set; }     // "Ramon Aquino: Please add the project name"
     }
 

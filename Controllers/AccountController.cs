@@ -99,15 +99,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             if (result.IsLockedOut)
             {
+                // 5 wrong passwords lock the account for 15 minutes (Program.cs).
+                var minutes = user.LockoutEnd is DateTimeOffset until
+                    ? Math.Max(1, (int)Math.Ceiling((until - DateTimeOffset.UtcNow).TotalMinutes))
+                    : 15;
+
                 ModelState.AddModelError(
                     string.Empty,
-                    "Your account is temporarily locked.");
+                    $"Too many wrong passwords. Your account is locked for {minutes} more minute{(minutes == 1 ? "" : "s")}.");
             }
             else
             {
+                var left = Math.Max(0, 5 - user.AccessFailedCount);
+
                 ModelState.AddModelError(
                     string.Empty,
-                    "Invalid Employee ID or password.");
+                    left is > 0 and < 5
+                        ? $"Invalid Employee ID or password. {left} tr{(left == 1 ? "y" : "ies")} left before your account is locked for 15 minutes."
+                        : "Invalid Employee ID or password.");
             }
 
             return View(model);

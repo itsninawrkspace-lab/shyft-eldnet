@@ -1,0 +1,44 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.EligibilityFieldsModel
+@using Employee_Leave_and_Overtime_Management_System.Models
+@*
+    Sex, civil status and solo parent: they decide which Philippine leave types
+    the employee can file (Maternity: female · Paternity: married male ·
+    Solo Parent Leave: solo parents). Hidden for a System Administrator.
+*@
+@{
+    var p = Model.Prefix;
+    var id = Model.IdPrefix;
+}
+<div class="leave-fields" data-leave-fields>
+    <div class="field">
+        <span class="field-label" id="@id-sex-label">Sex</span>
+        <div class="seg" role="radiogroup" aria-labelledby="@id-sex-label">
+            @foreach (var s in new[] { Sexes.Female, Sexes.Male })
+            {
+                <label class="seg-option">
+                    <input type="radio" name="@(p)Sex" value="@s" checked="@(Model.Sex == s)" />
+                    <span>@s</span>
+                </label>
+            }
+        </div>
+        <span class="muted xsmall">Female: Maternity Leave (105 days). Married male: Paternity Leave (7 days).</span>
+    </div>
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="@id-civil">Civil status</label>
+            <select id="@id-civil" name="@(p)CivilStatusId">
+                @foreach (var (cid, name) in CivilStatusIds.All)
+                {
+                    <option value="@cid" selected="@((Model.CivilStatusId ?? CivilStatusIds.Single) == cid)">@name</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <span class="field-label">Solo parent</span>
+            <label class="checkbox">
+                <input type="checkbox" name="@(p)IsSoloParent" value="true" checked="@Model.IsSoloParent" />
+                Registered solo parent (Solo Parent Leave, 7 days)
+            </label>
+        </div>
+    </div>
+</div>

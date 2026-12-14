@@ -148,10 +148,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             }
         }
 
-        private static Req FromLeave(LeaveRequest r)
+        // Holidays HR manages; leave days skip them and weekends.
+        private HashSet<DateTime>? _holidays;
+        private HashSet<DateTime> Holidays => _holidays ??= _db.Holidays.AsNoTracking()
+            .Select(h => h.Date).ToList()
+            .Select(d => d.Date).ToHashSet();
+
+        private Req FromLeave(LeaveRequest r)
         {
             var name = r.LeaveType?.LeaveName ?? "Leave";
-            var days = RequestRules.LeaveDays(r.StartDate, r.EndDate);
+            var days = LeaveRules.WorkingDays(r.StartDate, r.EndDate, Holidays);   // working days
 
             return new Req
             {

@@ -667,3 +667,27 @@ a.row-link:hover { text-decoration: underline; }
 .nt-note p:last-child { margin-bottom: 0; }
 .nt-reason { font-weight: 700; }
 .nt-closing { margin: 0; font-size: 16px; line-height: 1.6; }
+
+/* ---------- Form sections + segmented choice (Create Account) ---------- */
+fieldset.form-section { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px 6px; margin: 0 0 14px; min-width: 0; }
+fieldset.form-section legend { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); padding: 0 6px; }
+.field-label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.leave-fields { display: flex; flex-direction: column; gap: 4px; }
+.leave-fields[hidden] { display: none; }
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; min-width: 260px; }
+.seg-option { position: relative; cursor: pointer; }
+.seg-option input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.seg-option span { display: block; text-align: center; padding: 9px 18px; border-radius: 9px; font-weight: 600; color: var(--text-muted); transition: background .15s, color .15s; }
+.seg-option input:checked + span { background: var(--yellow); color: #1D1D1F; }
+.seg-option input:focus-visible + span { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+/* ---------- Holidays page ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.year-nav { display: flex; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- Password checklist ---------- */
+.pw-checklist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13px; color: var(--text-muted); }
+.pw-checklist li::before { content: "○"; display: inline-block; width: 18px; }
+.pw-checklist li.ok { color: #4ADE80; }
+.pw-checklist li.ok::before { content: "✓"; }

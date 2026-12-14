@@ -335,10 +335,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                                 r.StartDate < nextYear && r.EndDate >= yearStart)
                     .ToListAsync();
 
-                static decimal Days(DateTime from, DateTime to) =>
-                    Math.Max(1, (to.Date - from.Date).Days + 1);
+                // Working days: weekends and holidays don't count.
+                var holidays = (await _db.Holidays.Select(h => h.Date).ToListAsync()).Select(d => d.Date).ToHashSet();
+                decimal Days(DateTime from, DateTime to) =>
+                    Services.Rules.LeaveRules.WorkingDays(from, to, holidays);
 
-                foreach (var type in types)
+                // Only the leave types this employee may file (e.g. no Paternity for women).
+                foreach (var type in types.Where(t => Services.Rules.LeaveRules.IsEligible(t, employee)))
                 {
                     var (credited, remaining) = LeaveLedger.Of(credits, employee.Id, type);
                     var approved = leave

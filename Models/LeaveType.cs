@@ -19,6 +19,22 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         [Range(0, 365)]
         public int DefaultDays { get; set; }
 
+        // ---------- Who may file it (Philippine law) ----------
+        // "Female" (Maternity), "Male" (Paternity) or null (anyone).
+        [StringLength(6)]
+        public string? EligibleSex { get; set; }
+
+        // Paternity Leave: married employees only.
+        public bool MarriedOnly { get; set; }
+
+        // Solo Parent Leave: employees marked as solo parents only.
+        public bool SoloParentOnly { get; set; }
+
+        // A supporting document (e.g. medical certificate) is needed when the
+        // leave is this many working days or longer. Null = never.
+        [Range(1, 365)]
+        public int? DocumentAfterDays { get; set; }
+
         // Navigation properties
         public ICollection<LeaveRequest> LeaveRequests { get; set; }
             = new List<LeaveRequest>();

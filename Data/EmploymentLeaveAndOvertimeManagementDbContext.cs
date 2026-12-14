@@ -41,6 +41,10 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
         public DbSet<AccountStatus> AccountStatuses { get; set; }
         public DbSet<Position> Positions { get; set; }
 
+        // Philippine leave rules
+        public DbSet<CivilStatus> CivilStatuses { get; set; }
+        public DbSet<Holiday> Holidays { get; set; }
+
         // Every save: (1) positions typed for employees are added to Positions
         // first (Employees.Position is a FK to it), and (2) request events written
         // to the Activity Log ("Leave Approved ... [leave#5]") are also saved as
@@ -156,6 +160,29 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
                 .HasPrincipalKey(p => p.Name)
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // ---------- Civil statuses (lookup table) ----------
+            modelBuilder.Entity<CivilStatus>()
+                .HasIndex(c => c.Name)
+                .IsUnique();
+
+            modelBuilder.Entity<CivilStatus>().HasData(
+                CivilStatusIds.All.Select(c => new CivilStatus { Id = c.Id, Name = c.Name }).ToArray());
+
+            modelBuilder.Entity<Employee>()
+                .HasOne(e => e.CivilStatus)
+                .WithMany()
+                .HasForeignKey(e => e.CivilStatusId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // ---------- Holidays (HR manages them; leave days skip them) ----------
+            modelBuilder.Entity<Holiday>()
+                .Property(h => h.Date)
+                .HasColumnType("date");
+
+            modelBuilder.Entity<Holiday>()
+                .HasIndex(h => h.Date)
+                .IsUnique();
 
             // ---------- Decision reasons (lookup table) ----------
             modelBuilder.Entity<DecisionReason>()

@@ -131,6 +131,42 @@
             <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
         </div>
         <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+
+        @* Job details first: the role decides which other fields are needed. *@
+        <fieldset class="form-section">
+            <legend>Job details</legend>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Form.Role"></label>
+                    <select asp-for="Form.Role" data-role-select>
+                        @foreach (var (value, label) in roles)
+                        {
+                            <option value="@value">@label</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Form.Role" class="field-error"></span>
+                </div>
+                <div class="field" data-dept-field>
+                    <label asp-for="Form.DeptId"></label>
+                    <select asp-for="Form.DeptId">
+                        <option value="">Choose a department</option>
+                        @foreach (var d in Model.Departments)
+                        {
+                            <option value="@d.Value">@d.Text</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Form.DeptId" class="field-error"></span>
+                </div>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Position"></label>
+                <input asp-for="Form.Position" placeholder="e.g. QA Tester" autocomplete="off" />
+                <span asp-validation-for="Form.Position" class="field-error"></span>
+            </div>
+        </fieldset>
+
+        <fieldset class="form-section">
+            <legend>Personal details</legend>
         <div class="form-grid-2">
             <div class="field">
                 <label asp-for="Form.FirstName"></label>
@@ -148,34 +184,13 @@
             <input asp-for="Form.Email" type="email" placeholder="name@company.com" autocomplete="off" />
             <span asp-validation-for="Form.Email" class="field-error"></span>
         </div>
-        <div class="form-grid-2">
-            <div class="field">
-                <label asp-for="Form.Role"></label>
-                <select asp-for="Form.Role" data-role-select>
-                    @foreach (var (value, label) in roles)
-                    {
-                        <option value="@value">@label</option>
-                    }
-                </select>
-                <span asp-validation-for="Form.Role" class="field-error"></span>
-            </div>
-            <div class="field" data-dept-field>
-                <label asp-for="Form.DeptId"></label>
-                <select asp-for="Form.DeptId">
-                    <option value="">Choose a department</option>
-                    @foreach (var d in Model.Departments)
-                    {
-                        <option value="@d.Value">@d.Text</option>
-                    }
-                </select>
-                <span asp-validation-for="Form.DeptId" class="field-error"></span>
-            </div>
-        </div>
-        <div class="field">
-            <label asp-for="Form.Position"></label>
-            <input asp-for="Form.Position" placeholder="e.g. QA Tester" autocomplete="off" />
-            <span asp-validation-for="Form.Position" class="field-error"></span>
-        </div>
+        @await Html.PartialAsync("~/Views/Shared/Shyft/_LeaveEligibilityFields.cshtml", new Employee_Leave_and_Overtime_Management_System.ViewModel.EligibilityFieldsModel
+        {
+            Prefix = "Form.", IdPrefix = "ca", Sex = Model.Form.Sex,
+            CivilStatusId = Model.Form.CivilStatusId, IsSoloParent = Model.Form.IsSoloParent
+        })
+        </fieldset>
+
         <div class="modal-actions">
             <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
             <button type="submit" class="btn btn-primary">Create Account</button>
@@ -264,6 +279,14 @@
                     <input id="ed-hired-@a.Id" name="hired" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@a.Hired?.ToString("yyyy-MM-dd")" />
                 </div>
             </div>
+            @if (a.Role != "Admin")
+            {
+                @await Html.PartialAsync("~/Views/Shared/Shyft/_LeaveEligibilityFields.cshtml", new Employee_Leave_and_Overtime_Management_System.ViewModel.EligibilityFieldsModel
+                {
+                    Prefix = "", IdPrefix = "ed-" + a.Id, Sex = a.Sex,
+                    CivilStatusId = a.CivilStatusId, IsSoloParent = a.IsSoloParent
+                })
+            }
             <div class="modal-actions">
                 <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
                 <button type="submit" class="btn btn-primary">Save Details</button>
@@ -322,10 +345,10 @@
 
 @section Scripts {
     <script>
-        // A System Administrator has no department, so hide that field for them.
+        // A System Administrator has no department and no leave, so hide those fields for them.
         document.querySelectorAll('[data-role-select]').forEach(function (sel) {
-            var field = sel.closest('form').querySelector('[data-dept-field]');
-            function sync() { if (field) field.hidden = sel.value === 'Admin'; }
+            var fields = sel.closest('form').querySelectorAll('[data-dept-field], [data-leave-fields]');
+            function sync() { fields.forEach(function (f) { f.hidden = sel.value === 'Admin'; }); }
             sel.addEventListener('change', sync); sync();
         });
     </script>

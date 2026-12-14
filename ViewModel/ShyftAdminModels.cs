@@ -49,9 +49,23 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public bool IsHead { get; set; }
         public string? Phone { get; set; }
         public DateTime? Hired { get; set; }
+        public string? Sex { get; set; }
+        public int? CivilStatusId { get; set; }
+        public bool IsSoloParent { get; set; }
 
         public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+
+    // The Sex / Civil status / Solo parent fields (Create Account and Edit Details).
+    // Prefix "Form." for the create form (binds to CreateAccountForm), "" for edit.
+    public class EligibilityFieldsModel
+    {
+        public string Prefix { get; set; } = "";
+        public string IdPrefix { get; set; } = "";
+        public string? Sex { get; set; }
+        public int? CivilStatusId { get; set; }
+        public bool IsSoloParent { get; set; }
     }
 
     public class RegistrationRowModel
@@ -93,6 +107,15 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         [Required(ErrorMessage = "Enter the position.")]
         [StringLength(100)]
         public string Position { get; set; } = "";
+
+        // For leave eligibility (not needed for a System Administrator).
+        public string? Sex { get; set; }               // Female | Male
+
+        [Display(Name = "Civil status")]
+        public int? CivilStatusId { get; set; } = 1;   // Single
+
+        [Display(Name = "Solo parent")]
+        public bool IsSoloParent { get; set; }
     }
 
     // ---------------- Departments ----------------

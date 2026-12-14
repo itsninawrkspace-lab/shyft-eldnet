@@ -322,9 +322,98 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Name = t.LeaveName,
                     DefaultDays = t.DefaultDays,
                     UsedByAll = used.FirstOrDefault(u => u.Key == t.Id)?.Used ?? 0,
-                    RequestCount = filed.FirstOrDefault(f => f.Key == t.Id)?.Count ?? 0
+                    RequestCount = filed.FirstOrDefault(f => f.Key == t.Id)?.Count ?? 0,
+                    WhoFor = LeaveRules.WhoFor(t) +
+                             (t.DocumentAfterDays is int doc ? $" · document needed from {doc} day{(doc == 1 ? "" : "s")}" : "")
                 }).ToList()
             };
+        }
+
+        // =====================================================
+        // HOLIDAYS (leave days skip weekends and these dates)
+        // GET  /HR/Holidays?year=2026
+        // POST /HR/AddHoliday      date, name
+        // POST /HR/DeleteHoliday/{id}
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Holidays(int? year)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var y = year ?? DateTime.Today.Year;
+            var from = new DateTime(y, 1, 1);
+            var to = from.AddYears(1);
+
+            var model = new HolidaysPageModel
+            {
+                Year = y,
+                Holidays = await _db.Holidays
+                    .Where(h => h.Date >= from && h.Date < to)
+                    .OrderBy(h => h.Date)
+                    .Select(h => new HolidayRowModel { Id = h.Id, Date = h.Date, Name = h.Name })
+                    .ToListAsync()
+            };
+
+            ViewData["Shell"] = await Shell(user, "holidays");
+            return View("~/Views/Pages/Holidays.cshtml", model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddHoliday(DateTime? date, string? name)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            name = (name ?? "").Trim();
+
+            if (date == null || name.Length == 0)
+                TempData["Error"] = "Enter the date and the holiday's name.";
+            else if (name.Length > 100)
+                TempData["Error"] = "Keep the name under 100 characters.";
+            else if (await _db.Holidays.AnyAsync(h => h.Date == date.Value.Date))
+                TempData["Error"] = $"{date.Value:MMMM d, yyyy} is already a holiday.";
+            else
+            {
+                _db.Holidays.Add(new Holiday { Date = date.Value.Date, Name = name });
+                _db.ActivityLogs.Add(new ActivityLog
+                {
+                    Action = "Holiday Added",
+                    Description = $"Added {name} ({date.Value:MMMM d, yyyy}) as a holiday",
+                    PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                    CreatedAt = DateTime.Now
+                });
+                await _db.SaveChangesAsync();
+                TempData["Toast"] = $"{name} added. Leave on {date.Value:MMM d} won’t count it as a leave day.";
+            }
+
+            return Redirect($"/HR/Holidays?year={(date ?? DateTime.Today).Year}");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteHoliday(int id)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var holiday = await _db.Holidays.FindAsync(id);
+            if (holiday == null) return Redirect("/HR/Holidays");
+
+            _db.Holidays.Remove(holiday);
+            _db.ActivityLogs.Add(new ActivityLog
+            {
+                Action = "Holiday Removed",
+                Description = $"Removed {holiday.Name} ({holiday.Date:MMMM d, yyyy}) from the holidays",
+                PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                CreatedAt = DateTime.Now
+            });
+            await _db.SaveChangesAsync();
+
+            TempData["Toast"] = $"{holiday.Name} removed.";
+            return Redirect($"/HR/Holidays?year={holiday.Date.Year}");
         }
 
         // POST /HR/LeaveTypes   (add)

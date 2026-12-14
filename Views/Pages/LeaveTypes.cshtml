@@ -24,6 +24,7 @@
                 <tr>
                     <th scope="col">Leave type</th>
                     <th scope="col">Default yearly credits</th>
+                    <th scope="col">Who can file</th>
                     <th scope="col">Days used (all employees)</th>
                     <th scope="col">Requests filed</th>
                     <th scope="col">Action</th>
@@ -35,6 +36,7 @@
                     <tr>
                         <td class="strong">@t.Name</td>
                         <td>@t.DefaultDays.ToString("0.#") days</td>
+                        <td class="muted small">@t.WhoFor</td>
                         <td>@t.UsedByAll.ToString("0.#")</td>
                         <td>@t.RequestCount</td>
                         <td>

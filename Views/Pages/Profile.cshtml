@@ -84,7 +84,7 @@
                 <div class="field">
                     <label for="pw-new">New password</label>
                     <input id="pw-new" name="newPassword" type="password" autocomplete="new-password" required />
-                    <span class="muted small">At least 8 characters, with an uppercase letter, a lowercase letter and a number.</span>
+                    <partial name="~/Views/Shared/Shyft/_PasswordChecklist.cshtml" model="@("pw-new")" />
                 </div>
                 <div class="field">
                     <label for="pw-confirm">Confirm new password</label>

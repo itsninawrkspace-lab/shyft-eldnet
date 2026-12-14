@@ -129,9 +129,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                 // ---------- Leave balances ----------
                 // A leave type without credits yet this year shows its default days.
-                var types = await _dbContext.LeaveTypes
+                // Only the leave types this employee may file (e.g. no Paternity for women).
+                var types = (await _dbContext.LeaveTypes
                     .OrderBy(t => t.LeaveName)
-                    .ToListAsync();
+                    .ToListAsync())
+                    .Where(t => Services.Rules.LeaveRules.IsEligible(t, employee))
+                    .ToList();
 
                 var credits = await new LeaveLedger(_dbContext).CreditsAsync(new[] { employeeId });
 

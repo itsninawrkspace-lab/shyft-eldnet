@@ -276,7 +276,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     IsMe = user.Id == me,
                     IsHead = role == "DeptHead",
                     Phone = employee?.PhoneNumber ?? user.PhoneNumber,
-                    Hired = employee?.HireDate
+                    Hired = employee?.HireDate,
+                    Sex = employee?.Sex,
+                    CivilStatusId = employee?.CivilStatusId,
+                    IsSoloParent = employee?.IsSoloParent ?? false
                 });
             }
 
@@ -403,6 +406,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             var email = form.Email.Trim();
 
+            // Needed for Maternity / Paternity / Solo Parent Leave.
+            var sex = Sexes.Clean(form.Sex);
+            if (form.Role != RoleAdmin && sex == null)
+                return "Choose Female or Male (it decides Maternity or Paternity Leave).";
+
+            var civilStatus = CivilStatusIds.All.Any(c => c.Id == form.CivilStatusId)
+                ? form.CivilStatusId
+                : CivilStatusIds.Single;
+
             if (await _userManager.FindByEmailAsync(email) != null)
                 return "An account with this email already exists.";
 
@@ -451,7 +463,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Email = email,
                     Position = form.Position.Trim(),
                     HireDate = DateTime.Today,
-                    DepartmentId = department.Id
+                    DepartmentId = department.Id,
+                    Sex = sex,
+                    CivilStatusId = civilStatus,
+                    IsSoloParent = form.IsSoloParent
                 });
             }
 
@@ -635,7 +650,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditAccount(
             string id, string? name, string? email, string? phone,
-            string? position, DateTime? hired, string? back)
+            string? position, DateTime? hired, string? sex, int? civilStatusId, bool isSoloParent, string? back)
         {
             var user = await _userManager.FindByIdAsync(id);
 
@@ -693,6 +708,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                 if (hired.HasValue)
                     employee.HireDate = hired.Value;
+
+                // Leave eligibility details (Maternity, Paternity, Solo Parent).
+                if (Sexes.Clean(sex) is string cleanSex)
+                    employee.Sex = cleanSex;
+
+                if (CivilStatusIds.All.Any(c => c.Id == civilStatusId))
+                    employee.CivilStatusId = civilStatusId;
+
+                employee.IsSoloParent = isSoloParent;
             }
 
             await AddLog("Account Updated", $"Edited {FullName(user)}'s details");

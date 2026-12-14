@@ -219,5 +219,11 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string? NoteFrom { get; set; }
         public string? Note { get; set; }
         public List<NotifFact> Facts { get; set; } = new();
+        public string? Headline { get; set; }
+        public string? IntroLead { get; set; }
+        public string? IntroDates { get; set; }
+        public string? IntroTail { get; set; }
+        public string? Reason { get; set; }
+        public string? Closing { get; set; }
     }
 }

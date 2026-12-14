@@ -146,13 +146,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // POST /HR/Decide/{id}?kind=Leave|Overtime|Undertime&mode=hr-approve|hr-return|hr-reject  (form field "why")
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Decide(int id, string? kind, string mode, string? why, string? back)
+        public async Task<IActionResult> Decide(int id, string? kind, string mode, string? why, string? reason, string? back)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
 
             TempData["Toast"] = mode.StartsWith("hr-")
-                ? await Requests_.DecideAsync(user, kind ?? RequestRules.Leave, id, mode, why)
+                ? await Requests_.DecideAsync(user, kind ?? RequestRules.Leave, id, mode, why, reason)
                 : "Only HR can make the final decision.";
 
             return !string.IsNullOrEmpty(back) && Url.IsLocalUrl(back)

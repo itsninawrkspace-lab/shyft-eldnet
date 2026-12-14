@@ -470,9 +470,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
         // mode: head-approve | head-reject | head-return | hr-approve | hr-reject | hr-return
         // Returns the message to show.
-        public async Task<string> DecideAsync(ApplicationUser actor, string kind, int id, string mode, string? why)
+        // reason: one of RequestRules.DecisionReasons (rejecting / returning only).
+        public async Task<string> DecideAsync(ApplicationUser actor, string kind, int id, string mode, string? why, string? reason = null)
         {
             why = (why ?? "").Trim();
+            var category = RequestRules.NeedsReason(mode) ? RequestRules.CleanReason(reason) : null;
+            var cat = category == null ? "" : $". Category: {category}";
 
             if (RequestRules.NeedsReason(mode) && why.Length == 0)
                 return "Add a short reason.";
@@ -502,7 +505,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 if (mode == "head-return")
                 {
                     r.SetStatus(LeaveStatus.Returned);
-                    Log($"{r.Kind} Returned", $"Returned {what} for revision. Remarks: {why}", actorName, r);
+                    Log($"{r.Kind} Returned", $"Returned {what} for revision{cat}. Remarks: {why}", actorName, r);
                     await _db.SaveChangesAsync();
                     return $"Returned to {r.Employee.FirstName} with your note.";
                 }
@@ -510,7 +513,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 var approve = mode == "head-approve";
                 r.SetStatus(LeaveStatus.PendingHR);
                 Log(approve ? $"{r.Kind} Recommended" : $"{r.Kind} Not Recommended",
-                    (approve ? $"Recommended approval of {what}" : $"Recommended rejection of {what}") +
+                    (approve ? $"Recommended approval of {what}" : $"Recommended rejection of {what}{cat}") +
                     (why.Length > 0 ? $". Remarks: {why}" : ""), actorName, r);
                 await _db.SaveChangesAsync();
 
@@ -551,13 +554,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
                 case "hr-reject":
                     r.SetStatus(LeaveStatus.Rejected);
-                    Log($"{r.Kind} Rejected", $"Rejected {what}. Reason: {why}", actorName, r);
+                    Log($"{r.Kind} Rejected", $"Rejected {what}{cat}. Reason: {why}", actorName, r);
                     await _db.SaveChangesAsync();
                     return "Request rejected. No credits were deducted.";
 
                 case "hr-return":
                     r.SetStatus(LeaveStatus.Returned);
-                    Log($"{r.Kind} Returned", $"Returned {what} for revision. Remarks: {why}", actorName, r);
+                    Log($"{r.Kind} Returned", $"Returned {what} for revision{cat}. Remarks: {why}", actorName, r);
                     await _db.SaveChangesAsync();
                     return "Request returned for revision.";
 

@@ -660,3 +660,10 @@ a.row-link:hover { text-decoration: underline; }
 .nt-fact dt { color: var(--text-muted); }
 .nt-fact dd { margin: 0; }
 @media (max-width: 700px) { .nt-steps { grid-template-columns: 1fr; } .nt-fact { grid-template-columns: 1fr; gap: 2px; } }
+.nt-letter h3 { font-size: 26px; margin: 6px 0 10px; }
+.nt-letter p { margin: 0; font-size: 17px; line-height: 1.6; }
+.nt-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+.nt-note .nt-note-label + p { margin-bottom: 10px; }
+.nt-note p:last-child { margin-bottom: 0; }
+.nt-reason { font-weight: 700; }
+.nt-closing { margin: 0; font-size: 16px; line-height: 1.6; }

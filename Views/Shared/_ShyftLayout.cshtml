@@ -161,6 +161,8 @@
             var lastFocus = null;
             function esc(s) { return String(s || '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
             function close() { root.innerHTML = ''; if (lastFocus) lastFocus.focus(); }
+            // Reasons to pick from when rejecting or returning (RequestRules.DecisionReasons).
+            var reasons = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Employee_Leave_and_Overtime_Management_System.Services.Rules.RequestRules.DecisionReasons));
 
             document.addEventListener('click', function (e) {
                 var btn = e.target.closest('[data-dialog]');
@@ -168,12 +170,19 @@
                     var d = JSON.parse(btn.getAttribute('data-dialog'));
                     var token = document.querySelector('#af-token input').outerHTML;
                     lastFocus = btn;
+                    var pickReason = /mode=(hr|head)-(reject|return)/.test(d.url);
+                    var reasonField = !pickReason ? '' :
+                        '<div class="field"><label for="f-reason">Reason</label>' +
+                        '<select id="f-reason" name="reason">' +
+                        reasons.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') +
+                        '</select></div>';
                     root.innerHTML =
                         '<div class="modal-backdrop" data-backdrop>' +
                         '<form class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title" method="post" action="' + esc(d.url) + '" novalidate>' + token +
                         '<div class="modal-head"><div><h2 id="m-title">' + esc(d.title) + '</h2>' + (d.sub ? '<p class="muted small">' + esc(d.sub) + '</p>' : '') + '</div>' +
                         '<button type="button" class="modal-close" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>' +
-                        '<div class="field"><label for="f-why">' + esc(d.label) + (d.required ? ' (required)' : ' (optional)') + '</label>' +
+                        reasonField +
+                        '<div class="field"><label for="f-why">' + (pickReason ? 'Note to the employee' : esc(d.label)) + (d.required ? ' (required)' : ' (optional)') + '</label>' +
                         '<textarea id="f-why" name="why" placeholder="' + esc(d.placeholder) + '"></textarea><span class="field-error" id="why-error"></span></div>' +
                         '<div class="modal-actions"><button type="button" class="btn btn-outline-plain" data-close>Cancel</button>' +
                         '<button type="submit" class="btn ' + (d.danger ? 'btn-danger' : 'btn-primary') + '">' + esc(d.confirm) + '</button></div>' +

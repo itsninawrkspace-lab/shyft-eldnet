@@ -1,6 +1,7 @@
 using Employee_Leave_and_Overtime_Management_System.Helpers;
 using Employee_Leave_and_Overtime_Management_System.Models;
 using Employee_Leave_and_Overtime_Management_System.Models.Request;
+using Employee_Leave_and_Overtime_Management_System.Services.Rules;
 using Employee_Leave_and_Overtime_Management_System.ViewModel;
 using EmploymentLeaveAndOvertimeManagement.Data;
 using Microsoft.AspNetCore.Identity;
@@ -59,6 +60,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             public List<NotifFact> Facts { get; init; } = new();  // Leave type, Dates ...
             public string? Link { get; init; }
             public string? LinkText { get; init; }
+
+            // The letter-style top of an expanded decision:
+            // "Your leave request was not approved" / "Hi Jade, your vacation leave
+            // request for **Dec 13 – Dec 15, 2026** was rejected by HR."
+            public string? Headline { get; init; }
+            public string? IntroLead { get; init; }
+            public string? IntroDates { get; init; }   // shown in bold
+            public string? IntroTail { get; init; }
+            public string? Reason { get; init; }       // picked from the list (Coverage conflict ...)
+            public string? Closing { get; init; }      // what happened to the balance / what to do next
         }
 
         // Role names in the database -> the keys the Shyft pages use.
@@ -246,9 +257,48 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                   : "Returned";
                         var by = hrNames.Contains(log.PerformedBy) ? "HR" : "Dept Head";
 
+                        var kindWord = r.Kind.ToLowerInvariant();   // leave | overtime | undertime
+                        var byText = by == "HR" ? "HR" : "your department head";
+
+                        var headline = badge switch
+                        {
+                            "Approved" => $"Your {kindWord} request was approved",
+                            "Rejected" => $"Your {kindWord} request was not approved",
+                            "Returned" => $"Your {kindWord} request needs changes",
+                            "Recommended" => $"Your {kindWord} request moved to HR",
+                            _ => $"Rejection recommended for your {kindWord} request"
+                        };
+
+                        var tail = badge switch
+                        {
+                            "Approved" => $" was approved by {byText}.",
+                            "Rejected" => $" was rejected by {byText}.",
+                            "Returned" => $" was returned for revision by {byText}.",
+                            "Recommended" => " was reviewed by your department head and sent to HR for the final decision.",
+                            _ => " was reviewed by your department head, who recommended rejecting it. HR makes the final decision."
+                        };
+
+                        var closing = badge switch
+                        {
+                            "Approved" when r.Kind == RequestRules.Leave =>
+                                $"{r.Days:0.#} day{(r.Days == 1 ? "" : "s")} {(r.Days == 1 ? "was" : "were")} taken from your {r.Title.ToLowerInvariant()} balance.",
+                            "Approved" => "No leave credits are used for this request.",
+                            "Rejected" when r.Kind == RequestRules.Leave =>
+                                "Your leave balance has not been changed. You can file a new request at any time.",
+                            "Rejected" => "You can file a new request at any time.",
+                            "Returned" => "Nothing has been deducted. Edit the request and submit it again.",
+                            _ => "Nothing is deducted until HR approves the request."
+                        };
+
                         var item = new Item(log.CreatedAt,
                             $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When}).")
                         {
+                            Headline = headline,
+                            IntroLead = $"Hi {user.FirstName}, your {r.Title.ToLowerInvariant()} request for ",
+                            IntroDates = r.When,
+                            IntroTail = tail,
+                            Reason = RequestRules.ReasonIn(RequestCenter.Untag(log.Description)),
+                            Closing = closing,
                             Badge = badge,
                             By = by,
                             Link = $"/Requests/Details/{r.Id}?kind={r.Kind}",
@@ -307,9 +357,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         private static string? RemarksOf(string description)
         {
             var text = RequestCenter.Untag(description);
-            var at = text.IndexOf("Remarks: ", StringComparison.Ordinal);
+            var label = "Remarks: ";
+            var at = text.IndexOf(label, StringComparison.Ordinal);
+            if (at < 0) { label = "Reason: "; at = text.IndexOf(label, StringComparison.Ordinal); }   // HR rejections
             if (at < 0) return null;
-            var note = text[(at + "Remarks: ".Length)..].Trim();
+            var note = text[(at + label.Length)..].Trim();
             return note.Length == 0 ? null : note;
         }
 

@@ -59,6 +59,16 @@
             </summary>
 
             <div class="nt-body">
+                @* Letter-style top: "Your leave request was not approved" *@
+                @if (n.Headline != null)
+                {
+                    <div class="nt-letter">
+                        <span class="nt-eyebrow">@(n.Link?.Contains("kind=Leave") == true ? "Leave request" : n.Link?.Contains("kind=Overtime") == true ? "Overtime request" : "Undertime request")</span>
+                        <h3>@n.Headline</h3>
+                        <p>@n.IntroLead<strong>@n.IntroDates</strong>@n.IntroTail</p>
+                    </div>
+                }
+
                 @* Progress: Submitted → Department Head → HR *@
                 @if (n.Steps.Any())
                 {
@@ -73,12 +83,20 @@
                     </ol>
                 }
 
-                @* The reviewer's remarks *@
-                @if (!string.IsNullOrWhiteSpace(n.Note))
+                @* The reason picked from the list, and the reviewer's remarks *@
+                @if (!string.IsNullOrWhiteSpace(n.Reason) || !string.IsNullOrWhiteSpace(n.Note))
                 {
                     <div class="nt-note @NoteTone(n.Badge)">
-                        <span class="nt-note-label">Note from @(n.NoteFrom ?? "reviewer")</span>
-                        <p>@n.Note</p>
+                        @if (!string.IsNullOrWhiteSpace(n.Reason))
+                        {
+                            <span class="nt-note-label">Reason</span>
+                            <p class="nt-reason">@n.Reason</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(n.Note))
+                        {
+                            <span class="nt-note-label">Note from @(n.NoteFrom ?? "reviewer")</span>
+                            <p>@n.Note</p>
+                        }
                     </div>
                 }
 
@@ -98,6 +116,11 @@
                             </div>
                         }
                     </dl>
+                }
+
+                @if (n.Closing != null)
+                {
+                    <p class="nt-closing">@n.Closing</p>
                 }
 
                 @if (n.Link != null)

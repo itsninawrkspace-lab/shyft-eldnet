@@ -289,7 +289,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var text = RequestCenter.Untag(l.Description);
                 var at = text.IndexOf("Remarks: ", StringComparison.Ordinal);
                 if (at < 0) at = text.IndexOf("Reason: ", StringComparison.Ordinal);
-                return at < 0 ? text : text[(text.IndexOf(": ", at, StringComparison.Ordinal) + 2)..];
+                var note = at < 0 ? text : text[(text.IndexOf(": ", at, StringComparison.Ordinal) + 2)..];
+                return RequestRules.ReasonIn(text) is string reason ? $"{reason} — {note}" : note;
             }
 
             var history = new List<HistoryItemModel>();

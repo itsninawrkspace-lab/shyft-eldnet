@@ -254,7 +254,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Steps = i.Steps,
                     NoteFrom = i.NoteFrom,
                     Note = i.Note,
-                    Facts = i.Facts
+                    Facts = i.Facts,
+                    Headline = i.Headline,
+                    IntroLead = i.IntroLead,
+                    IntroDates = i.IntroDates,
+                    IntroTail = i.IntroTail,
+                    Reason = i.Reason,
+                    Closing = i.Closing
                 }).ToList(),
                 MarkReadUrl = "/Me/MarkAllRead",
                 ReadOneUrl = "/Me/ReadNotification"

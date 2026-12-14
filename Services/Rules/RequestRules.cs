@@ -161,6 +161,34 @@ namespace Employee_Leave_and_Overtime_Management_System.Services.Rules
         /// <summary>Return and reject must say why; recommend and approve may.</summary>
         public static bool NeedsReason(string mode) => mode is "head-return" or "head-reject" or "hr-return" or "hr-reject";
 
+        // The reason picked from the list when rejecting or returning a request
+        // (shown as "Reason" in the employee's notification).
+        public static readonly string[] DecisionReasons =
+        {
+            "Coverage conflict",
+            "Not enough leave credits",
+            "Dates overlap another request",
+            "Incomplete or unclear details",
+            "Missing supporting document",
+            "Filed too late",
+            "Other"
+        };
+
+        // A reason from the list, or null (anything else is ignored).
+        public static string? CleanReason(string? reason) =>
+            DecisionReasons.FirstOrDefault(r => string.Equals(r, reason?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        // Reads "Category: X" back out of a decision's Activity Log text.
+        public static string? ReasonIn(string description)
+        {
+            const string label = "Category: ";
+            var at = description.IndexOf(label, StringComparison.Ordinal);
+            if (at < 0) return null;
+            var start = at + label.Length;
+            var end = description.IndexOf(". ", start, StringComparison.Ordinal);
+            return (end < 0 ? description[start..] : description[start..end]).Trim();
+        }
+
         /// <summary>
         /// Can this Dept Head act on the request? Returns an error, or null if yes.
         /// The head reviews requests from their own department only, never their own.

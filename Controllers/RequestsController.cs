@@ -374,7 +374,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 if (doc != null)
                 {
                     model.DocumentType = doc.DocumentType;
-                    model.DocumentIssued = $"{doc.IssuedBy} · issued {doc.IssuedOn:MMM d, yyyy}";
+                    model.DocumentIssued = $"{DocumentSubmission.Describe(doc.SubmittedVia)} · {doc.SubmittedAt:MMM d, yyyy}";
                     model.DocumentReceived = doc.ReceivedAt == null ? null
                         : $"Received by {(doc.ReceivedBy == null ? "HR" : (doc.ReceivedBy.FirstName + " " + doc.ReceivedBy.LastName).Trim())} on {doc.ReceivedAt:MMM d, yyyy}";
                     model.CanMarkReceived = isHr && doc.ReceivedAt == null && !isMine;

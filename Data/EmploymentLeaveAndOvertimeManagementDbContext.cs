@@ -202,10 +202,6 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
                 .HasForeignKey(d => d.ReceivedById)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            modelBuilder.Entity<LeaveDocument>()
-                .Property(d => d.IssuedOn)
-                .HasColumnType("date");
-
             // ---------- Decision reasons (lookup table) ----------
             modelBuilder.Entity<DecisionReason>()
                 .HasIndex(r => r.Name)

@@ -26,16 +26,9 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         // Set when revising a Returned request (posted back as a hidden field).
         public int? EditId { get; set; }
 
-        // Supporting document (medical certificate), when the leave type needs one.
-        [StringLength(100)]
-        [Display(Name = "Issued by (clinic or doctor)")]
-        public string? DocIssuedBy { get; set; }
-
-        [DataType(DataType.Date)]
-        [Display(Name = "Date issued")]
-        public DateTime? DocIssuedOn { get; set; }
-
-        public bool DocWillSubmit { get; set; }
+        // Medical certificate, when the leave type needs one:
+        // "Email" (sent to HR's email) or "Personal" (handed to HR in person).
+        public string? DocSentVia { get; set; }
 
         // Filled by the controller for display only (not posted back).
         public List<LeaveTypeOption> LeaveTypes { get; set; } = new();

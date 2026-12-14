@@ -284,6 +284,37 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         items.Add(item);
                     }
 
+                    // HR: medical certificates employees sent through email.
+                    if (role == "HR")
+                    {
+                        var emailed = await _db.LeaveDocuments
+                            .Include(d => d.LeaveRequest).ThenInclude(l => l!.Employee)
+                            .Include(d => d.LeaveRequest).ThenInclude(l => l!.LeaveType)
+                            .Where(d => d.SubmittedVia == DocumentSubmission.Email && d.SubmittedAt >= since)
+                            .ToListAsync();
+
+                        foreach (var d in emailed.Where(d => d.LeaveRequest?.Employee != null && d.LeaveRequest.EmployeeId != employee.Id))
+                        {
+                            var l = d.LeaveRequest!;
+                            var who = $"{l.Employee!.FirstName} {l.Employee.LastName}".Trim();
+                            var type = (l.LeaveType?.LeaveName ?? "leave").ToLowerInvariant();
+                            var dates = l.StartDate.Date == l.EndDate.Date
+                                ? l.StartDate.ToString("MMM d, yyyy")
+                                : $"{l.StartDate:MMM d} – {l.EndDate:MMM d, yyyy}";
+
+                            items.Add(new Item(d.SubmittedAt,
+                                $"{who} sent a medical certificate through email for their {type} ({dates}).")
+                            {
+                                Badge = d.ReceivedAt == null ? "Check email" : "Received",
+                                Details = d.ReceivedAt == null
+                                    ? "Check the HR email for the medical certificate, then mark it as received on the request. The leave can't be approved until then."
+                                    : $"Marked as received on {d.ReceivedAt:MMM d, yyyy}.",
+                                Link = $"/Requests/Details/{l.Id}?kind=Leave",
+                                LinkText = d.ReceivedAt == null ? "Open the request" : "View request details"
+                            });
+                        }
+                    }
+
                     // Requests waiting for me to review.
                     if (role == "DeptHead" || role == "HR")
                     {

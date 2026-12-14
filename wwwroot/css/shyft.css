@@ -692,3 +692,9 @@ fieldset.form-section legend { font-size: 13px; font-weight: 700; letter-spacing
 .pw-checklist li.ok { color: #4ADE80; }
 .pw-checklist li.ok::before { content: "✓"; }
 .inline-form { margin-top: 8px; }
+
+/* ---------- Big radio choices (medical certificate) ---------- */
+.choice-list { display: grid; gap: 8px; margin-bottom: 10px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.choice input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--yellow); }
+.choice:has(input:checked) { border-color: var(--yellow); }

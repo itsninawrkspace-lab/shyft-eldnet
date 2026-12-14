@@ -34,7 +34,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Helpers
         {
             "Approved" or "Active" => "badge-approved",
             "Rejected" or "Recommend Rejection" or "Not Recommended" => "badge-rejected",
-            "Pending" or "Needs head" or "Waiting" or "Sign-up" => "badge-pending",
+            "Pending" or "Needs head" or "Waiting" or "Sign-up" or "Check email" => "badge-pending",
             "Returned" => "badge-returned",
             "Recommended" or "Recommend Approval" => "badge-recommended",
             _ => "badge-neutral"

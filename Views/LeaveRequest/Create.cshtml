@@ -83,23 +83,19 @@
        (Sick Leave 3+ working days, Maternity Leave always). No upload: hand the paper to HR. *@
     <fieldset class="form-section doc-section" id="doc-section" hidden>
         <legend>Medical certificate</legend>
-        <p class="muted small" id="doc-why">This leave needs a medical certificate. Enter its details here and hand the original to HR; HR marks it received before approving.</p>
-        <div class="form-grid-2">
-            <div class="field">
-                <label asp-for="DocIssuedBy"></label>
-                <input asp-for="DocIssuedBy" placeholder="e.g. Cebu Doctors' Hospital" maxlength="100" />
-                <span asp-validation-for="DocIssuedBy" class="field-error"></span>
-            </div>
-            <div class="field">
-                <label asp-for="DocIssuedOn"></label>
-                <input asp-for="DocIssuedOn" type="date" max="@today" />
-                <span asp-validation-for="DocIssuedOn" class="field-error"></span>
-            </div>
+        <p class="muted small" id="doc-why">This leave needs a medical certificate. HR marks it received before approving.</p>
+        <span class="field-label" id="doc-via-label">How are you giving it to HR?</span>
+        <div class="choice-list" role="radiogroup" aria-labelledby="doc-via-label">
+            <label class="choice">
+                <input type="radio" name="DocSentVia" value="Email" checked="@(Model.DocSentVia == "Email")" />
+                <span><strong>I sent it through email</strong><span class="muted small block">HR gets a notification to check their email.</span></span>
+            </label>
+            <label class="choice">
+                <input type="radio" name="DocSentVia" value="Personal" checked="@(Model.DocSentVia == "Personal")" />
+                <span><strong>I’ll hand it to HR personally</strong><span class="muted small block">Bring the original to the HR office.</span></span>
+            </label>
         </div>
-        <label class="checkbox">
-            <input asp-for="DocWillSubmit" /> I will hand the original medical certificate to HR.
-        </label>
-        <span asp-validation-for="DocWillSubmit" class="field-error"></span>
+        <span asp-validation-for="DocSentVia" class="field-error"></span>
     </fieldset>
 
     <div class="field">
@@ -139,7 +135,7 @@
             const typeSel = document.getElementById('LeaveTypeId');
             const docSection = document.getElementById('doc-section');
             const docWhy = document.getElementById('doc-why');
-            const hasDocErrors = @((ViewData.ModelState["DocIssuedBy"]?.Errors.Count ?? 0) + (ViewData.ModelState["DocIssuedOn"]?.Errors.Count ?? 0) + (ViewData.ModelState["DocWillSubmit"]?.Errors.Count ?? 0) > 0 ? "true" : "false");
+            const hasDocErrors = @((ViewData.ModelState["DocSentVia"]?.Errors.Count ?? 0) > 0 ? "true" : "false");
 
             function updateDoc(days) {
                 const opt = typeSel.options[typeSel.selectedIndex];
@@ -150,7 +146,7 @@
                     docWhy.textContent = (need === 1
                         ? opt.textContent.split('(')[0].trim() + ' always needs a medical certificate.'
                         : opt.textContent.split('(')[0].trim() + ' of ' + need + ' or more working days needs a medical certificate.')
-                        + ' Enter its details and hand the original to HR; HR marks it received before approving.';
+                        + ' HR marks it received before approving.';
                 }
             }
             typeSel.addEventListener('change', function () { update(); });

@@ -79,8 +79,8 @@
                         }
                         else
                         {
-                            <span class="badge badge-pending">Waiting for the paper</span>
-                            <span class="muted small block">@Model.DocumentIssued@(Model.IsMine ? " · Hand the original to HR." : "")</span>
+                            <span class="badge badge-pending">Not received yet</span>
+                            <span class="muted small block">@Model.DocumentIssued</span>
                         }
                         @if (Model.CanMarkReceived)
                         {

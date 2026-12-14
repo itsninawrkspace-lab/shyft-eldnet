@@ -1,7 +1,7 @@
 # Shyft database: ERD and data dictionary
 
 Database: `employmentleaveandovertimemanagementdb` (MySQL 5.7 / 8.0), created by EF Core migrations.
-Last updated with migration `20261214180000_LeaveDocuments`.
+Last updated with migration `20261214200000_DocumentSubmission`.
 
 ## ERD
 
@@ -118,8 +118,8 @@ UnderTimeRequest (one history table for all three request types).
 | **LeaveDocuments** | Id | int | PK | Supporting document of a leave (no file stored) |
 | | LeaveRequestId | int | FK → LeaveRequests, unique | |
 | | DocumentType | varchar(60) | | Medical certificate |
-| | IssuedBy | varchar(100) | | Clinic or doctor |
-| | IssuedOn | date | | |
+| | SubmittedVia | varchar(10) | | Email (HR is notified) or Personal (handed to HR) |
+| | SubmittedAt | datetime | | When the employee filed it |
 | | ReceivedById | varchar(255) | FK → AspNetUsers | The HR who received the paper |
 | | ReceivedAt | datetime | | Null = not handed in yet (HR can't approve) |
 | **RequestHistories** | Id | int | PK | One row per step of a request |

@@ -254,17 +254,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 }
                 else if (leaveType.DocumentAfterDays is int docDays && requested >= docDays)
                 {
-                    // Sick Leave of 3+ working days, Maternity Leave: a medical certificate.
-                    model.DocIssuedBy = (model.DocIssuedBy ?? "").Trim();
-
-                    if (model.DocIssuedBy.Length == 0)
-                        ModelState.AddModelError(nameof(model.DocIssuedBy), "Enter the clinic or doctor that issued the medical certificate.");
-                    if (model.DocIssuedOn == null)
-                        ModelState.AddModelError(nameof(model.DocIssuedOn), "Enter the date the medical certificate was issued.");
-                    else if (model.DocIssuedOn.Value.Date > DateTime.Today)
-                        ModelState.AddModelError(nameof(model.DocIssuedOn), "The issue date can't be in the future.");
-                    if (!model.DocWillSubmit)
-                        ModelState.AddModelError(nameof(model.DocWillSubmit), "Confirm that you'll hand the original to HR.");
+                    // Sick Leave of 3+ working days, Maternity Leave: a medical certificate,
+                    // sent through email or handed to HR personally.
+                    if (DocumentSubmission.Clean(model.DocSentVia) == null)
+                        ModelState.AddModelError(nameof(model.DocSentVia), "Choose how you're giving HR your medical certificate.");
                 }
                 else if (requested > available)
                 {
@@ -400,9 +393,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 _db.LeaveDocuments.Add(doc);
             }
 
+            var via = DocumentSubmission.Clean(model.DocSentVia) ?? DocumentSubmission.Personal;
+
+            // A new way of sending it (or a new request) starts the HR check again.
+            if (doc.Id == 0 || doc.SubmittedVia != via)
+            {
+                doc.SubmittedAt = DateTime.Now;
+                doc.ReceivedAt = null;
+                doc.ReceivedById = null;
+            }
+
             doc.DocumentType = "Medical certificate";
-            doc.IssuedBy = model.DocIssuedBy ?? "";
-            doc.IssuedOn = model.DocIssuedOn?.Date ?? DateTime.Today;
+            doc.SubmittedVia = via;
         }
 
         private HashSet<DateTime>? _holidays;

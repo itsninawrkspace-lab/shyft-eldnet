@@ -520,14 +520,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
 
-                    b.Property<string>("IssuedBy")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
-
-                    b.Property<DateTime>("IssuedOn")
-                        .HasColumnType("date");
-
                     b.Property<int>("LeaveRequestId")
                         .HasColumnType("int");
 
@@ -536,6 +528,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<string>("ReceivedById")
                         .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("SubmittedVia")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
 
                     b.HasKey("Id");
 

@@ -60,6 +60,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             public List<NotifFact> Facts { get; init; } = new();  // Leave type, Dates ...
             public string? Link { get; init; }
             public string? LinkText { get; init; }
+            public List<NotifReply> Thread { get; init; } = new();   // contact message + replies
+            public string? ReplyUrl { get; init; }                   // where the reply box posts
 
             // The letter-style top of an expanded decision:
             // "Your leave request was not approved" / "Hi Jade, your vacation leave
@@ -124,23 +126,57 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             var since = DateTime.Now.AddDays(-60);
             var items = new List<Item>();
 
-            // Messages from About & Contact, sent to this role.
-            var to = role == "HR" ? "HR" : role == "Admin" ? "System Administrator" : null;
+            // Messages from About & Contact sent to this role (System Administrator or HR),
+            // with a reply box.
+            var toRole = role == "HR" ? "HR" : role == "Admin" ? "Admin" : null;
 
-            if (to != null)
+            if (toRole != null)
             {
-                var prefix = "To " + to + ":";
+                var inbox = await _db.ContactMessages
+                    .Include(m => m.Replies).ThenInclude(r => r.RepliedBy)
+                    .Where(m => m.SentToRole == toRole && m.SentAt >= since)
+                    .ToListAsync();
 
-                items.AddRange((await _db.ActivityLogs
-                        .Where(l => l.Action == ContactAction &&
-                                    l.Description.StartsWith(prefix) &&
-                                    l.CreatedAt >= since)
-                        .ToListAsync())
-                    .Select(l => new Item(l.CreatedAt, $"New message from {l.PerformedBy}.")
+                foreach (var m in inbox)
+                {
+                    var topic = ContactTopic(m.Topic);
+                    items.Add(new Item(m.SentAt, $"New message from {m.SenderName} about “{topic}”.")
                     {
-                        Badge = "Message",
-                        Details = l.Description.Substring(prefix.Length).Trim()
-                    }));
+                        Badge = m.Replies.Any() ? "Replied" : "Message",
+                        Facts = new()
+                        {
+                            new("From", m.SenderName),
+                            new("Email", m.SenderEmail),
+                            new("Account", m.SenderUserId == null ? "No Shyft account (reply by email too)" : "Has a Shyft account (sees replies in Notifications)")
+                        },
+                        Thread = ThreadOf(m, user.Id),
+                        ReplyUrl = $"/Me/ReplyContact/{m.Id}"
+                    });
+                }
+            }
+
+            // Replies to messages this user sent (any role).
+            var replies = await _db.ContactReplies
+                .Include(r => r.RepliedBy)
+                .Include(r => r.ContactMessage).ThenInclude(m => m!.Replies).ThenInclude(x => x.RepliedBy)
+                .Where(r => r.RepliedAt >= since && r.ContactMessage != null &&
+                            (r.ContactMessage.SenderUserId == user.Id || r.ContactMessage.SenderEmail == user.Email) &&
+                            r.RepliedById != user.Id)
+                .ToListAsync();
+
+            foreach (var r in replies)
+            {
+                var m = r.ContactMessage!;
+                var by = r.RepliedBy == null ? "Shyft" : $"{r.RepliedBy.FirstName} {r.RepliedBy.LastName}".Trim();
+                var fromWho = m.SentToRole == "HR" ? "HR" : "System Administrator";
+
+                items.Add(new Item(r.RepliedAt, $"{by} ({fromWho}) replied to your message about “{ContactTopic(m.Topic)}”.")
+                {
+                    Badge = "Reply",
+                    Thread = ThreadOf(m, user.Id),
+                    Link = "/Me/About#contact",
+                    LinkText = "Send another message"
+                });
             }
 
             if (role == "Admin")
@@ -354,6 +390,28 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 .OrderByDescending(i => i.When)
                 .Take(50)
                 .ToList();
+        }
+
+        private static string ContactTopic(string value) =>
+            ContactForm.Topics.FirstOrDefault(t => t.Value == value).Label ?? "Something else";
+
+        // The original message and every reply, oldest first.
+        private static List<NotifReply> ThreadOf(ContactMessage m, string myId)
+        {
+            var thread = new List<NotifReply>
+            {
+                new(m.SenderName, m.SentAt.ToString("MMM d, h:mm tt"), m.Body, m.SenderUserId == myId)
+            };
+
+            thread.AddRange(m.Replies
+                .OrderBy(r => r.RepliedAt)
+                .Select(r => new NotifReply(
+                    r.RepliedBy == null ? "Shyft" : $"{r.RepliedBy.FirstName} {r.RepliedBy.LastName}".Trim(),
+                    r.RepliedAt.ToString("MMM d, h:mm tt"),
+                    r.Body,
+                    r.RepliedById == myId)));
+
+            return thread;
         }
 
         // Submitted → Department Head → HR, as things stood at "asOf".

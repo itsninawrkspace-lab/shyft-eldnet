@@ -175,6 +175,85 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("SenderEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("SenderUserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("SentToRole")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderUserId");
+
+                    b.HasIndex("SentToRole");
+
+                    b.ToTable("ContactMessages");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactReply", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("ContactMessageId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RepliedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RepliedById")
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactMessageId");
+
+                    b.HasIndex("RepliedById");
+
+                    b.ToTable("ContactReplies");
+                });
+
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.DecisionReason", b =>
                 {
                     b.Property<int>("Id")
@@ -875,6 +954,34 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Navigation("AccountStatusRef");
                 });
 
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactMessage", b =>
+                {
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "SenderUser")
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("SenderUser");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactReply", b =>
+                {
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ContactMessage", "ContactMessage")
+                        .WithMany("Replies")
+                        .HasForeignKey("ContactMessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "RepliedBy")
+                        .WithMany()
+                        .HasForeignKey("RepliedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ContactMessage");
+
+                    b.Navigation("RepliedBy");
+                });
+
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Employee", b =>
                 {
                     b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "ApplicationUser")
@@ -1067,6 +1174,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactMessage", b =>
+                {
+                    b.Navigation("Replies");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Department", b =>

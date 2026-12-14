@@ -46,6 +46,10 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
         public DbSet<Holiday> Holidays { get; set; }
         public DbSet<LeaveDocument> LeaveDocuments { get; set; }
 
+        // About & Contact messages and their replies
+        public DbSet<ContactMessage> ContactMessages { get; set; }
+        public DbSet<ContactReply> ContactReplies { get; set; }
+
         // Every save: (1) positions typed for employees are added to Positions
         // first (Employees.Position is a FK to it), and (2) request events written
         // to the Activity Log ("Leave Approved ... [leave#5]") are also saved as
@@ -200,6 +204,28 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
                 .HasOne(d => d.ReceivedBy)
                 .WithMany()
                 .HasForeignKey(d => d.ReceivedById)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // ---------- Contact messages and replies ----------
+            modelBuilder.Entity<ContactMessage>()
+                .HasOne(m => m.SenderUser)
+                .WithMany()
+                .HasForeignKey(m => m.SenderUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<ContactMessage>()
+                .HasIndex(m => m.SentToRole);
+
+            modelBuilder.Entity<ContactReply>()
+                .HasOne(r => r.ContactMessage)
+                .WithMany(m => m.Replies)
+                .HasForeignKey(r => r.ContactMessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<ContactReply>()
+                .HasOne(r => r.RepliedBy)
+                .WithMany()
+                .HasForeignKey(r => r.RepliedById)
                 .OnDelete(DeleteBehavior.SetNull);
 
             // ---------- Decision reasons (lookup table) ----------

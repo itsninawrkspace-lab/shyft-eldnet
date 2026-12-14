@@ -30,6 +30,9 @@ erDiagram
     CivilStatuses ||--o{ Employees : "CivilStatusId"
     LeaveRequests ||--o| LeaveDocuments : "LeaveRequestId"
     AspNetUsers ||--o{ LeaveDocuments : "ReceivedById"
+    AspNetUsers ||--o{ ContactMessages : "SenderUserId"
+    ContactMessages ||--o{ ContactReplies : "ContactMessageId"
+    AspNetUsers ||--o{ ContactReplies : "RepliedById"
 ```
 
 `Holidays` has no relationships: leave days skip weekends and the dates in it.
@@ -144,4 +147,16 @@ UnderTimeRequest (one history table for all three request types).
 | | UserId | varchar(255) | FK → AspNetUsers | Unique with Name |
 | | Name | varchar(50) | | DefaultPassword, NotificationsReadAt, Read:&lt;key&gt; |
 | | Value | varchar(100) | | |
+| **ContactMessages** | Id | int | PK | Sent from About & Contact |
+| | SenderUserId | varchar(255) | FK → AspNetUsers (null = no account) | |
+| | SenderName, SenderEmail | varchar | | |
+| | Topic | varchar(20) | | account, leave, bug, other |
+| | SentToRole | varchar(20) | | Admin or HR (who sees and replies) |
+| | Body | varchar(1000) | | |
+| | SentAt | datetime | | |
+| **ContactReplies** | Id | int | PK | Replies shown in the sender's Notifications |
+| | ContactMessageId | int | FK → ContactMessages | |
+| | RepliedById | varchar(255) | FK → AspNetUsers | |
+| | Body | varchar(1000) | | |
+| | RepliedAt | datetime | | |
 | **ActivityLogs** | Id, Action, Description, PerformedBy, CreatedAt | | | Audit trail of everything done in the system |

@@ -105,6 +105,31 @@
                     <p class="nt-details">@n.Details</p>
                 }
 
+                @* Contact message conversation, with a reply box for the System Administrator / HR. *@
+                @if (n.Thread.Any())
+                {
+                    <ul class="nt-thread">
+                        @foreach (var t in n.Thread)
+                        {
+                            <li class="nt-bubble @(t.Mine ? "nt-bubble-mine" : "")">
+                                <span class="nt-bubble-head"><strong>@(t.Mine ? "You" : t.By)</strong> · @t.When</span>
+                                <p>@t.Body</p>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (n.ReplyUrl != null)
+                {
+                    <form method="post" action="@n.ReplyUrl" class="nt-reply">
+                        @Html.AntiForgeryToken()
+                        <label class="sr-only" for="reply-@n.Key">Your reply</label>
+                        <textarea id="reply-@n.Key" name="body" rows="3" maxlength="1000" required placeholder="Write a reply…"></textarea>
+                        <div class="nt-reply-actions">
+                            <button type="submit" class="btn btn-primary btn-sm">Send Reply</button>
+                        </div>
+                    </form>
+                }
+
                 @if (n.Facts.Any())
                 {
                     <dl class="nt-facts">

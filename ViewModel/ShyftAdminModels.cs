@@ -227,6 +227,9 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
     // One "label: value" line in an expanded notification.
     public record NotifFact(string Label, string Value);
 
+    // One message in a contact conversation (the original or a reply).
+    public record NotifReply(string By, string When, string Body, bool Mine);
+
     public class NotificationRowModel
     {
         public string Text { get; set; } = "";
@@ -242,6 +245,8 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string? NoteFrom { get; set; }
         public string? Note { get; set; }
         public List<NotifFact> Facts { get; set; } = new();
+        public List<NotifReply> Thread { get; set; } = new();   // contact message + replies
+        public string? ReplyUrl { get; set; }                   // reply box posts here (Admin / HR)
         public string? Headline { get; set; }
         public string? IntroLead { get; set; }
         public string? IntroDates { get; set; }

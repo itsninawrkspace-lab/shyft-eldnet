@@ -255,6 +255,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     NoteFrom = i.NoteFrom,
                     Note = i.Note,
                     Facts = i.Facts,
+                    Thread = i.Thread,
+                    ReplyUrl = i.ReplyUrl,
                     Headline = i.Headline,
                     IntroLead = i.IntroLead,
                     IntroDates = i.IntroDates,
@@ -417,24 +419,88 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 return View("~/Views/Pages/About.cshtml", await BuildAbout(form));
             }
 
-            // Saved to the Activity Log; HR or the System Administrator sees it
-            // in their Notifications.
-            var text = $"To {topic.SentTo}: from {form.Name.Trim()} ({form.Email.Trim()}) about \"{topic.Label}\": {form.Message.Trim()}";
+            // Saved as a ContactMessage: HR or the System Administrator sees it in
+            // their Notifications and replies there; the reply shows in the
+            // sender's Notifications (if they have an account).
+            var email = form.Email.Trim();
+            var sender = User.Identity?.IsAuthenticated == true
+                ? await _userManager.GetUserAsync(User)
+                : await _userManager.FindByEmailAsync(email);
+
+            var body = form.Message.Trim();
+            _db.ContactMessages.Add(new ContactMessage
+            {
+                SenderUserId = sender?.Id,
+                SenderName = form.Name.Trim().Length > 100 ? form.Name.Trim()[..100] : form.Name.Trim(),
+                SenderEmail = email.Length > 256 ? email[..256] : email,
+                Topic = topic.Value!,
+                SentToRole = topic.SentTo == "HR" ? "HR" : "Admin",
+                Body = body.Length > 1000 ? body[..1000] : body,
+                SentAt = DateTime.Now
+            });
 
             _db.ActivityLogs.Add(new ActivityLog
             {
-                Action = NotificationCenter.ContactAction,
-                Description = text.Length > 500 ? text[..497] + "..." : text,
+                Action = "Contact Message Sent",
+                Description = $"{form.Name.Trim()} sent a message to {topic.SentTo} about \"{topic.Label}\"",
                 PerformedBy = form.Name.Trim().Length > 150 ? form.Name.Trim()[..150] : form.Name.Trim(),
                 CreatedAt = DateTime.Now
             });
 
             await _db.SaveChangesAsync();
 
-            TempData["ContactSent"] =
-                $"Message sent to {(topic.SentTo == "HR" ? "HR" : "the System Administrator")}. They’ll reply to {form.Email.Trim()}.";
+            TempData["ContactSent"] = sender != null
+                ? $"Message sent to {(topic.SentTo == "HR" ? "HR" : "the System Administrator")}. Their reply will show in your Notifications."
+                : $"Message sent to {(topic.SentTo == "HR" ? "HR" : "the System Administrator")}. They’ll reply to {email}.";
 
             return Redirect("/Me/About#contact");
+        }
+
+        // POST /Me/ReplyContact/5   body = the reply (System Administrator or HR)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReplyContact(int id, string? body)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var message = await _db.ContactMessages.FindAsync(id);
+            var roles = await _userManager.GetRolesAsync(user);
+
+            // Only the role the message was sent to can reply.
+            if (message == null || !roles.Contains(message.SentToRole))
+            {
+                TempData["Toast"] = "That message isn’t available.";
+                return Redirect("/Me/Notifications");
+            }
+
+            body = (body ?? "").Trim();
+            if (body.Length == 0)
+            {
+                TempData["Toast"] = "Write a reply first.";
+                return Redirect("/Me/Notifications");
+            }
+
+            _db.ContactReplies.Add(new ContactReply
+            {
+                ContactMessageId = message.Id,
+                RepliedById = user.Id,
+                Body = body.Length > 1000 ? body[..1000] : body,
+                RepliedAt = DateTime.Now
+            });
+            _db.ActivityLogs.Add(new ActivityLog
+            {
+                Action = "Contact Message Replied",
+                Description = $"Replied to {message.SenderName}'s message",
+                PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                CreatedAt = DateTime.Now
+            });
+            await _db.SaveChangesAsync();
+
+            TempData["Toast"] = message.SenderUserId != null
+                ? $"Reply sent. {message.SenderName} will see it in their Notifications."
+                : $"Reply saved. {message.SenderName} has no Shyft account, so also email them at {message.SenderEmail}.";
+            return Redirect("/Me/Notifications");
         }
 
         private async Task<AboutPageModel> BuildAbout(ContactForm? form)

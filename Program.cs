@@ -71,6 +71,16 @@ using (var scope = app.Services.CreateScope())
     Console.WriteLine(
         $"CONNECTED DATABASE: {dbContext.Database.GetDbConnection().Database}");
 
+    // APPLY NEW MIGRATIONS AUTOMATICALLY
+    // After a "git pull" that adds a migration, the tables are updated here,
+    // so there's no need to run "dotnet ef database update" by hand.
+    var pending = (await dbContext.Database.GetPendingMigrationsAsync()).ToList();
+    if (pending.Count > 0)
+    {
+        Console.WriteLine($"UPDATING DATABASE: {string.Join(", ", pending)}");
+        await dbContext.Database.MigrateAsync();
+    }
+
     var roleManager =
         services.GetRequiredService<RoleManager<IdentityRole>>();
 

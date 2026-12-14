@@ -4,11 +4,20 @@
     ViewData["Title"] = "Notifications";
     var unread = Model.Items.Count(i => i.Unread);
 }
+@functions {
+    // Note box colour follows the decision.
+    static string NoteTone(string? badge) => badge switch
+    {
+        "Approved" or "Recommended" => "nt-note-ok",
+        "Rejected" or "Not Recommended" => "nt-note-bad",
+        _ => "nt-note-warn"
+    };
+}
 
 <div class="page-head">
     <div>
         <h2>Notifications</h2>
-        <p>@(unread > 0 ? $"{unread} unread" : "You’re all caught up.")</p>
+        <p id="nt-count">@(unread > 0 ? $"{unread} unread" : "You’re all caught up.")</p>
     </div>
     @if (Model.Items.Any())
     {
@@ -37,7 +46,7 @@
     {
         var badge = n.Badge == null ? null : n.By == null ? n.Badge : $"{n.Badge} · {n.By}";
 
-        <details class="nt-item @(n.Unread ? "nt-unread" : "")">
+        <details class="nt-item @(n.Unread ? "nt-unread" : "")" data-key="@n.Key">
             <summary>
                 <span class="nt-dot" aria-hidden="true"></span>
                 <span class="nt-text">@n.Text</span>
@@ -48,33 +57,98 @@
                 <span class="nt-time">@n.Ago</span>
                 <span class="nt-caret" aria-hidden="true">▼</span>
             </summary>
+
             <div class="nt-body">
+                @* Progress: Submitted → Department Head → HR *@
+                @if (n.Steps.Any())
+                {
+                    <ol class="nt-steps">
+                        @foreach (var s in n.Steps)
+                        {
+                            <li class="nt-step nt-step-@s.Tone">
+                                <span class="nt-step-name">@s.Name</span>
+                                <span class="nt-step-status">@s.Status</span>
+                            </li>
+                        }
+                    </ol>
+                }
+
+                @* The reviewer's remarks *@
+                @if (!string.IsNullOrWhiteSpace(n.Note))
+                {
+                    <div class="nt-note @NoteTone(n.Badge)">
+                        <span class="nt-note-label">Note from @(n.NoteFrom ?? "reviewer")</span>
+                        <p>@n.Note</p>
+                    </div>
+                }
+
                 @if (!string.IsNullOrWhiteSpace(n.Details))
                 {
                     <p class="nt-details">@n.Details</p>
                 }
+
+                @if (n.Facts.Any())
+                {
+                    <dl class="nt-facts">
+                        @foreach (var f in n.Facts)
+                        {
+                            <div class="nt-fact">
+                                <dt>@f.Label</dt>
+                                <dd>@f.Value</dd>
+                            </div>
+                        }
+                    </dl>
+                }
+
                 @if (n.Link != null)
                 {
-                    <a class="link" href="@n.Link">Open @(n.Link.StartsWith("/Requests") ? "the request" : "the page") →</a>
-                }
-                @if (string.IsNullOrWhiteSpace(n.Details) && n.Link == null)
-                {
-                    <p class="muted small">No more details.</p>
+                    <div>
+                        <a class="btn btn-primary" href="@n.Link">@(n.LinkText ?? "Open")</a>
+                    </div>
                 }
             </div>
         </details>
     }
 </div>
 
+@if (Model.ReadOneUrl != null)
+{
+    <form id="nt-read-form" data-url="@Model.ReadOneUrl" hidden>@Html.AntiForgeryToken()</form>
+}
+
 <script>
     (function () {
+        // Expand all / Collapse all
         var btn = document.getElementById('nt-expand');
-        if (!btn) return;
-        btn.addEventListener('click', function () {
-            var items = document.querySelectorAll('.nt-item');
-            var open = btn.textContent.trim() === 'Expand all';
-            items.forEach(function (d) { d.open = open; });
-            btn.textContent = open ? 'Collapse all' : 'Expand all';
+        if (btn) {
+            btn.addEventListener('click', function () {
+                var open = btn.textContent.trim() === 'Expand all';
+                document.querySelectorAll('.nt-item').forEach(function (d) { d.open = open; });
+                btn.textContent = open ? 'Collapse all' : 'Expand all';
+            });
+        }
+
+        // Opening an unread row marks just that one read.
+        var form = document.getElementById('nt-read-form');
+        if (!form) return;
+
+        var countEl = document.getElementById('nt-count');
+        var badgeEl = document.querySelector('.nav-link.active .count');
+
+        // (Only a click on the row counts; "Expand all" doesn't mark them read.)
+        document.querySelectorAll('.nt-item.nt-unread').forEach(function (d) {
+            d.querySelector('summary').addEventListener('click', function () {
+                if (d.open || !d.classList.contains('nt-unread')) return;   // about to open
+                d.classList.remove('nt-unread');
+
+                var data = new FormData(form);
+                data.append('key', d.dataset.key);
+                fetch(form.dataset.url, { method: 'POST', body: data });
+
+                var left = document.querySelectorAll('.nt-item.nt-unread').length;
+                if (countEl) countEl.textContent = left > 0 ? left + ' unread' : 'You’re all caught up.';
+                if (badgeEl) { if (left > 0) badgeEl.textContent = left; else badgeEl.remove(); }
+            });
         });
     })();
 </script>

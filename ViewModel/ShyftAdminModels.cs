@@ -192,7 +192,17 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
 
         // Where "Mark all as read" posts (null: the page marks them read itself).
         public string? MarkReadUrl { get; set; }
+
+        // Where opening one row posts its Key (marks just that one read).
+        public string? ReadOneUrl { get; set; }
     }
+
+    // One stage of a request in an expanded notification.
+    // Tone: done (yellow), ok (green), bad (red), warn (orange), wait / skip (grey).
+    public record NotifStep(string Name, string Status, string Tone);
+
+    // One "label: value" line in an expanded notification.
+    public record NotifFact(string Label, string Value);
 
     public class NotificationRowModel
     {
@@ -203,5 +213,11 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string? By { get; set; }        // HR, Dept Head
         public string? Details { get; set; }   // shown when expanded
         public string? Link { get; set; }      // the request it is about
+        public string? LinkText { get; set; }
+        public string Key { get; set; } = "";
+        public List<NotifStep> Steps { get; set; } = new();
+        public string? NoteFrom { get; set; }
+        public string? Note { get; set; }
+        public List<NotifFact> Facts { get; set; } = new();
     }
 }

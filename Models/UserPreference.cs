@@ -24,5 +24,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
 
         public const string NotificationsReadAt = "NotificationsReadAt";
         public const string DefaultPassword = "DefaultPassword";
+        public const string ReadPrefix = "Read:";   // "Read:<key>" = one notification opened
     }
 }

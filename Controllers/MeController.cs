@@ -235,6 +235,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             var center = Center;
             var lastRead = await center.LastRead(user.Id);
+            var opened = await center.OpenedKeys(user.Id);
             var items = await center.ItemsFor(user);
 
             var model = new NotificationsPageModel
@@ -243,13 +244,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 {
                     Text = i.Text,
                     Ago = ShyftUi.When(i.When),
-                    Unread = lastRead == null || i.When > lastRead,
+                    Unread = NotificationCenter.IsUnread(i, lastRead, opened),
                     Badge = i.Badge,
                     By = i.By,
                     Details = i.Details,
-                    Link = i.Link
+                    Link = i.Link,
+                    LinkText = i.LinkText,
+                    Key = i.Key,
+                    Steps = i.Steps,
+                    NoteFrom = i.NoteFrom,
+                    Note = i.Note,
+                    Facts = i.Facts
                 }).ToList(),
-                MarkReadUrl = "/Me/MarkAllRead"
+                MarkReadUrl = "/Me/MarkAllRead",
+                ReadOneUrl = "/Me/ReadNotification"
             };
 
             // They stay unread until "Mark all as read" is clicked.
@@ -268,6 +276,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             await Center.MarkAllRead(user.Id);
             return Redirect("/Me/Notifications");
+        }
+
+        // POST /Me/ReadNotification   key = the opened row (sent by the page's script)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReadNotification(string? key)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            await Center.MarkOneRead(user.Id, key ?? "");
+            return Ok();
         }
 
         // =====================================================

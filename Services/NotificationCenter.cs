@@ -12,9 +12,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
     //
     // There is no Notifications table: each notification is built from data
     // that already exists (Activity Log entries and request statuses), so no
-    // new migration is needed. The time a user last opened the Notifications
-    // page is kept in UserPreferences (Name "NotificationsReadAt"), which is how
-    // "new" / unread is worked out.
+    // new migration is needed. "Mark all as read" saves the time in
+    // UserPreferences (Name "NotificationsReadAt"); opening one row saves
+    // "Read:<key>" for that row. That is how unread is worked out.
     //
     // Created with `new NotificationCenter(db, userManager)`, so nothing has
     // to be registered in Program.cs.
@@ -37,8 +37,29 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         // Badge: Approved / Rejected / Returned / Recommended / Waiting / Message ...
         // By: who did it ("HR", "Dept Head"). Details: shown when the row is expanded.
         // Link: the request (or page) the notification is about.
-        public record Item(DateTime When, string Text, string? Badge = null, string? By = null,
-                           string? Details = null, string? Link = null);
+        // One notification. When the row is expanded the page shows the
+        // request's progress (Steps), the reviewer's note and a few facts.
+        public class Item
+        {
+            public Item(DateTime when, string text)
+            {
+                When = when;
+                Text = text;
+            }
+
+            public DateTime When { get; }
+            public string Text { get; }
+            public string Key => When.Ticks.ToString();          // used to mark one item read
+            public string? Badge { get; init; }                   // Approved, Rejected, Waiting ...
+            public string? By { get; init; }                      // HR, Dept Head
+            public string? Details { get; init; }                 // plain text (messages, sign-ups)
+            public List<NotifStep> Steps { get; init; } = new();  // Submitted → Dept Head → HR
+            public string? NoteFrom { get; init; }                // "HR", "Dept Head"
+            public string? Note { get; init; }                    // the reviewer's remarks
+            public List<NotifFact> Facts { get; init; } = new();  // Leave type, Dates ...
+            public string? Link { get; init; }
+            public string? LinkText { get; init; }
+        }
 
         // Role names in the database -> the keys the Shyft pages use.
         public static string ShellRole(IList<string> roles)
@@ -76,11 +97,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         public async Task<int> UnreadCount(ApplicationUser user)
         {
             var lastRead = await LastRead(user.Id);
-            return (await ItemsFor(user)).Count(i => lastRead == null || i.When > lastRead);
+            var opened = await OpenedKeys(user.Id);
+            return (await ItemsFor(user, detailed: false))
+                .Count(i => IsUnread(i, lastRead, opened));
         }
 
-        // Newest first, at most 50.
-        public async Task<List<Item>> ItemsFor(ApplicationUser user)
+        public static bool IsUnread(Item i, DateTime? lastRead, HashSet<string> opened) =>
+            (lastRead == null || i.When > lastRead) && !opened.Contains(i.Key);
+
+        // Newest first, at most 50. "detailed" also builds what the expanded
+        // row shows (progress, note, facts); the sidebar count doesn't need it.
+        public async Task<List<Item>> ItemsFor(ApplicationUser user, bool detailed = true)
         {
             var role = ShellRole(await _userManager.GetRolesAsync(user));
             var since = DateTime.Now.AddDays(-60);
@@ -98,10 +125,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                     l.Description.StartsWith(prefix) &&
                                     l.CreatedAt >= since)
                         .ToListAsync())
-                    .Select(l => new Item(l.CreatedAt,
-                        $"New message from {l.PerformedBy}.",
-                        Badge: "Message",
-                        Details: l.Description.Substring(prefix.Length).Trim())));
+                    .Select(l => new Item(l.CreatedAt, $"New message from {l.PerformedBy}.")
+                    {
+                        Badge = "Message",
+                        Details = l.Description.Substring(prefix.Length).Trim()
+                    }));
             }
 
             if (role == "Admin")
@@ -120,10 +148,18 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     var log = signUps.FirstOrDefault(l => l.PerformedBy == u.Email);
 
                     items.Add(new Item(log?.CreatedAt ?? since,
-                        $"{u.FirstName} {u.LastName} signed up and is waiting for your approval.",
-                        Badge: "Sign-up",
-                        Details: $"Email: {u.Email}. Open User Accounts → Registrations to approve or reject it.",
-                        Link: "/Admin/PendingRegistrations"));
+                        $"{u.FirstName} {u.LastName} signed up and is waiting for your approval.")
+                    {
+                        Badge = "Sign-up",
+                        Facts = new()
+                        {
+                            new("Name", $"{u.FirstName} {u.LastName}".Trim()),
+                            new("Email", u.Email ?? "—"),
+                            new("Signed up", (log?.CreatedAt ?? since).ToString("MMMM d, yyyy"))
+                        },
+                        Link = "/Admin/PendingRegistrations",
+                        LinkText = "Review sign-ups"
+                    });
                 }
 
                 // Departments that still need a head.
@@ -143,11 +179,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         .OrderByDescending(l => l.CreatedAt)
                         .FirstOrDefault();
 
-                    items.Add(new Item(log?.CreatedAt ?? since,
-                        $"{name} has no department head yet.",
-                        Badge: "Needs head",
-                        Details: "Until a head is assigned, this department's requests go straight to HR.",
-                        Link: "/Departments/Index"));
+                    items.Add(new Item(log?.CreatedAt ?? since, $"{name} has no department head yet.")
+                    {
+                        Badge = "Needs head",
+                        Details = "Until a head is assigned, this department's requests go straight to HR.",
+                        Link = "/Departments/Index",
+                        LinkText = "Open Departments"
+                    });
                 }
             }
             else
@@ -159,14 +197,27 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 {
                     var myName = $"{user.FirstName} {user.LastName}".Trim();
 
-                    // What reviewers did with my requests (from the Activity Log).
-                    var mine = await center.LoadAsync(new[] { employee.Id });
-                    var tags = mine.ToDictionary(r => r.Tag, r => r);
-
                     // Names of HR staff, to tell who made each decision.
                     var hrNames = (await _userManager.GetUsersInRoleAsync("HR"))
                         .Select(u => $"{u.FirstName} {u.LastName}".Trim())
                         .ToHashSet();
+
+                    // Every request's history (the Activity Log rows tagged "[leave#5]" etc.).
+                    var requestLogs = detailed
+                        ? await _db.ActivityLogs
+                            .Where(l => l.Description.Contains("#") && l.Description.Contains("["))
+                            .OrderBy(l => l.CreatedAt)
+                            .ToListAsync()
+                        : new List<ActivityLog>();
+
+                    // What reviewers did with my requests.
+                    var mine = await center.LoadAsync(new[] { employee.Id });
+                    var tags = mine.ToDictionary(r => r.Tag, r => r);
+
+                    var types = detailed ? await _db.LeaveTypes.ToListAsync() : new List<LeaveType>();
+                    var credits = detailed
+                        ? await new LeaveLedger(_db).CreditsAsync(new[] { employee.Id })
+                        : new List<LeaveCredit>();
 
                     var decisions = await _db.ActivityLogs
                         .Where(l => l.CreatedAt >= since && l.PerformedBy != myName &&
@@ -193,14 +244,22 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                   : log.Action.EndsWith(" Approved") ? "Approved"
                                   : log.Action.EndsWith(" Rejected") ? "Rejected"
                                   : "Returned";
+                        var by = hrNames.Contains(log.PerformedBy) ? "HR" : "Dept Head";
 
-                        items.Add(new Item(log.CreatedAt,
-                            $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When}).",
-                            Badge: badge,
-                            By: hrNames.Contains(log.PerformedBy) ? "HR" : "Dept Head",
-                            Details: RequestCenter.Untag(log.Description) +
-                                     (string.IsNullOrWhiteSpace(r.Reason) ? "" : $"\nYour reason: {r.Reason}"),
-                            Link: $"/Requests/Details/{r.Id}?kind={r.Kind}"));
+                        var item = new Item(log.CreatedAt,
+                            $"{log.PerformedBy} {what} your {r.Title.ToLowerInvariant()} request ({r.When}).")
+                        {
+                            Badge = badge,
+                            By = by,
+                            Link = $"/Requests/Details/{r.Id}?kind={r.Kind}",
+                            LinkText = "View request details",
+                            NoteFrom = by,
+                            Note = RemarksOf(log.Description),
+                            Steps = detailed ? StepsOf(r, requestLogs, hrNames, log.CreatedAt) : new(),
+                            Facts = detailed ? FactsOf(r, log.CreatedAt, types, credits, employee.Id) : new()
+                        };
+
+                        items.Add(item);
                     }
 
                     // Requests waiting for me to review.
@@ -215,12 +274,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         foreach (var r in (await center.LoadAsync(team))
                                      .Where(r => r.Status == waitingStatus && r.Employee.Id != employee.Id && r.Filed >= since))
                         {
+                            var facts = new List<NotifFact>
+                            {
+                                new("Employee", r.OwnerName),
+                                new(r.Kind == "Leave" ? "Leave type" : "Request", r.Title),
+                                new(r.Kind == "Leave" ? "Dates" : "Date and time", $"{r.When} ({r.Length})"),
+                                new("Filed on", r.Filed.ToString("MMMM d, yyyy"))
+                            };
+                            if (!string.IsNullOrWhiteSpace(r.Reason)) facts.Add(new("Reason", r.Reason));
+
                             items.Add(new Item(r.Filed,
-                                $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) is waiting for your {(role == "HR" ? "decision" : "review")}.",
-                                Badge: "Waiting",
-                                Details: $"{r.Title} · {r.When} · {r.Length}" +
-                                         (string.IsNullOrWhiteSpace(r.Reason) ? "" : $"\nReason: {r.Reason}"),
-                                Link: $"/Requests/Details/{r.Id}?kind={r.Kind}"));
+                                $"{r.OwnerName}'s {r.Title.ToLowerInvariant()} request ({r.When}) is waiting for your {(role == "HR" ? "decision" : "review")}.")
+                            {
+                                Badge = "Waiting",
+                                Link = $"/Requests/Details/{r.Id}?kind={r.Kind}",
+                                LinkText = role == "HR" ? "Review and decide" : "Review request",
+                                Steps = detailed ? StepsOf(r, requestLogs, hrNames, DateTime.Now) : new(),
+                                Facts = detailed ? facts : new()
+                            });
                         }
                     }
                 }
@@ -230,6 +301,117 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 .OrderByDescending(i => i.When)
                 .Take(50)
                 .ToList();
+        }
+
+        // The text after "Remarks: " in a decision log, without the request tag.
+        private static string? RemarksOf(string description)
+        {
+            var text = RequestCenter.Untag(description);
+            var at = text.IndexOf("Remarks: ", StringComparison.Ordinal);
+            if (at < 0) return null;
+            var note = text[(at + "Remarks: ".Length)..].Trim();
+            return note.Length == 0 ? null : note;
+        }
+
+        // Submitted → Department Head → HR, as things stood at "asOf".
+        // Tone: done (yellow), ok (green), bad (red), warn (orange), wait / skip (grey).
+        private static List<NotifStep> StepsOf(RequestCenter.Req r, List<ActivityLog> allLogs,
+                                               HashSet<string> hrNames, DateTime asOf)
+        {
+            var tag = r.Tag;
+            var head = new NotifStep("Department Head", "Waiting for review", "wait");
+            var hr = new NotifStep("HR", "Waiting for decision", "wait");
+
+            foreach (var l in allLogs.Where(l => l.CreatedAt <= asOf && l.Description.Contains(tag)))
+            {
+                var isHr = hrNames.Contains(l.PerformedBy);
+
+                if (l.Action.EndsWith(" Resubmitted"))
+                {
+                    head = new NotifStep("Department Head", "Waiting for review", "wait");
+                    hr = new NotifStep("HR", "Waiting for decision", "wait");
+                }
+                else if (l.Action.EndsWith(" Not Recommended"))
+                    head = new NotifStep("Department Head", "Recommended rejection", "bad");
+                else if (l.Action.EndsWith(" Recommended"))
+                    head = new NotifStep("Department Head", "Recommended approval", "ok");
+                else if (l.Action.EndsWith(" Sent to HR"))
+                    head = new NotifStep("Department Head", "Skipped · sent to HR", "skip");
+                else if (l.Action.EndsWith(" Approved"))
+                    hr = new NotifStep("HR", $"Approved by {l.PerformedBy}", "ok");
+                else if (l.Action.EndsWith(" Rejected"))
+                    hr = new NotifStep("HR", $"Rejected by {l.PerformedBy}", "bad");
+                else if (l.Action.EndsWith(" Returned"))
+                {
+                    if (isHr) hr = new NotifStep("HR", $"Returned by {l.PerformedBy}", "warn");
+                    else head = new NotifStep("Department Head", "Returned for revision", "warn");
+                }
+                else if (l.Action.EndsWith(" Cancelled"))
+                    hr = new NotifStep("HR", "Cancelled by employee", "skip");
+            }
+
+            // HR decided without a head review (no head, head on leave, or filed by a head).
+            if (head.Tone == "wait" && hr.Tone != "wait")
+                head = new NotifStep("Department Head", "Not needed · went to HR", "skip");
+
+            return new List<NotifStep>
+            {
+                new("Submitted", r.Filed.ToString("MMM d, yyyy"), "done"),
+                head,
+                hr
+            };
+        }
+
+        private static List<NotifFact> FactsOf(RequestCenter.Req r, DateTime decidedOn,
+                                               List<LeaveType> types, List<LeaveCredit> credits, int employeeId)
+        {
+            var facts = new List<NotifFact>();
+
+            if (r.Kind == "Leave")
+            {
+                facts.Add(new("Leave type", r.Title));
+                facts.Add(new("Dates", $"{r.When} ({r.Length})"));
+                facts.Add(new("Decided on", decidedOn.ToString("MMMM d, yyyy")));
+
+                var type = types.FirstOrDefault(t => t.Id == r.LeaveTypeId);
+                if (type != null)
+                {
+                    var left = LeaveLedger.Of(credits, employeeId, type).Remaining;
+                    facts.Add(new("Remaining balance", $"{left} day{(left == 1 ? "" : "s")} of {type.LeaveName.ToLowerInvariant()}"));
+                }
+            }
+            else
+            {
+                facts.Add(new("Request", r.Title));
+                facts.Add(new("Date and time", r.When));
+                facts.Add(new("Length", r.Length));
+                facts.Add(new("Decided on", decidedOn.ToString("MMMM d, yyyy")));
+            }
+
+            if (!string.IsNullOrWhiteSpace(r.Reason))
+                facts.Add(new("Your reason", r.Reason));
+
+            return facts;
+        }
+
+        // Items opened one by one ("Read:<key>" rows in UserPreferences).
+        public async Task<HashSet<string>> OpenedKeys(string userId) =>
+            (await _db.UserPreferences
+                .Where(p => p.UserId == userId && p.Name.StartsWith(UserPreference.ReadPrefix))
+                .Select(p => p.Name)
+                .ToListAsync())
+            .Select(n => n.Substring(UserPreference.ReadPrefix.Length))
+            .ToHashSet();
+
+        public async Task MarkOneRead(string userId, string key)
+        {
+            if (key.Length == 0 || key.Length > 30 || !key.All(char.IsDigit)) return;
+
+            var name = UserPreference.ReadPrefix + key;
+            if (await _db.UserPreferences.AnyAsync(p => p.UserId == userId && p.Name == name)) return;
+
+            _db.UserPreferences.Add(new UserPreference { UserId = userId, Name = name, Value = "1" });
+            await _db.SaveChangesAsync();
         }
 
         public async Task<DateTime?> LastRead(string userId)
@@ -257,6 +439,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             }
 
             pref.Value = DateTime.Now.ToString("o");
+
+            // Single "opened" marks aren't needed once everything is read.
+            _db.UserPreferences.RemoveRange(await _db.UserPreferences
+                .Where(p => p.UserId == userId && p.Name.StartsWith(UserPreference.ReadPrefix))
+                .ToListAsync());
+
             await _db.SaveChangesAsync();
         }
     }

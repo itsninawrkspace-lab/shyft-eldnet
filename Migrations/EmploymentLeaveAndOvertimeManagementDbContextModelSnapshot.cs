@@ -507,6 +507,46 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.ToTable("LeaveCredits");
                 });
 
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("IssuedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("IssuedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("LeaveRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ReceivedById")
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("ReceivedById");
+
+                    b.ToTable("LeaveDocuments");
+                });
+
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveType", b =>
                 {
                     b.Property<int>("Id")
@@ -954,6 +994,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("RequestStatus");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveDocument", b =>
+                {
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.Request.LeaveRequest", "LeaveRequest")
+                        .WithMany()
+                        .HasForeignKey("LeaveRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "ReceivedBy")
+                        .WithMany()
+                        .HasForeignKey("ReceivedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("LeaveRequest");
+
+                    b.Navigation("ReceivedBy");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.RequestHistory", b =>

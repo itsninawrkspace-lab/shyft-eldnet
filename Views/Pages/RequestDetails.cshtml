@@ -66,6 +66,32 @@
             {
                 <div><dt>Employee</dt><dd>@Model.OwnerName<span class="muted small block">@Model.OwnerEmployeeId · @Model.OwnerPosition · @Model.OwnerDept</span></dd></div>
             }
+            @if (Model.DocumentType != null)
+            {
+                <div>
+                    <dt>@Model.DocumentType</dt>
+                    <dd>
+                        @if (Model.DocumentReceived != null)
+                        {
+                            <span class="badge badge-approved">Received</span>
+                            <span class="muted small block">@Model.DocumentIssued</span>
+                            <span class="muted small block">@Model.DocumentReceived</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-pending">Waiting for the paper</span>
+                            <span class="muted small block">@Model.DocumentIssued@(Model.IsMine ? " · Hand the original to HR." : "")</span>
+                        }
+                        @if (Model.CanMarkReceived)
+                        {
+                            <form method="post" action="/HR/DocumentReceived/@Model.Id" class="inline-form">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-primary btn-sm">Mark as received</button>
+                            </form>
+                        }
+                    </dd>
+                </div>
+            }
         </dl>
     </section>
 

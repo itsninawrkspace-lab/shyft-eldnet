@@ -109,6 +109,26 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string? Error { get; set; }
     }
 
+    // HR → Overtime: monthly overtime per employee (for payroll).
+    public class OvertimeSummaryModel
+    {
+        public DateTime Month { get; set; }                 // first day of the month
+        public int MaxHoursPerDay { get; set; }
+        public List<OvertimeSummaryRow> Rows { get; set; } = new();
+        public decimal TotalApproved => Rows.Sum(r => r.ApprovedHours);
+        public decimal TotalPending => Rows.Sum(r => r.PendingHours);
+    }
+
+    public class OvertimeSummaryRow
+    {
+        public string EmployeeId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Department { get; set; } = "";
+        public int Requests { get; set; }
+        public decimal ApprovedHours { get; set; }
+        public decimal PendingHours { get; set; }
+    }
+
     public class HolidaysPageModel
     {
         public int Year { get; set; }
@@ -162,6 +182,12 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public string BackUrl { get; set; } = "/Preview/Index";
         public string BackLabel { get; set; } = "My Requests";
         public List<HistoryItemModel> History { get; set; } = new();
+
+        // Medical certificate (only when the leave needs one).
+        public string? DocumentType { get; set; }
+        public string? DocumentIssued { get; set; }                 // "Cebu Doctors' Hospital · Dec 10, 2026"
+        public string? DocumentReceived { get; set; }               // "Received by Jessa Mae · Dec 14" or null
+        public bool CanMarkReceived { get; set; }                   // HR, not yet received
     }
 
     public class HistoryItemModel

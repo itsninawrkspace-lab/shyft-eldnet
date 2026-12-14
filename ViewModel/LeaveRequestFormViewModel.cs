@@ -26,6 +26,17 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         // Set when revising a Returned request (posted back as a hidden field).
         public int? EditId { get; set; }
 
+        // Supporting document (medical certificate), when the leave type needs one.
+        [StringLength(100)]
+        [Display(Name = "Issued by (clinic or doctor)")]
+        public string? DocIssuedBy { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Date issued")]
+        public DateTime? DocIssuedOn { get; set; }
+
+        public bool DocWillSubmit { get; set; }
+
         // Filled by the controller for display only (not posted back).
         public List<LeaveTypeOption> LeaveTypes { get; set; } = new();
         public string RouteNote { get; set; } = string.Empty;
@@ -43,6 +54,7 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public decimal DaysLeft { get; set; }
+        public int? DocumentAfterDays { get; set; }   // a medical certificate is needed from this many days
     }
 
     // What the Overtime and Undertime forms send back to the server.

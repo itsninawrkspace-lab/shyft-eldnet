@@ -117,6 +117,26 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             if (model.Reason.Length > 500)
                 errors["Reason"] = "Keep the reason under 500 characters.";
 
+            // Overtime rule: at most N hours a day (AppSettings, default 4),
+            // counting the employee's other overtime that day.
+            if (kind == RequestRules.Overtime && !errors.Any() &&
+                model.Date is DateTime otDay && model.StartTime is TimeSpan otStart && model.EndTime is TimeSpan otEnd)
+            {
+                var max = await AppSettingsStore.GetIntAsync(_db, AppSettingsStore.MaxOvertimeHoursPerDay,
+                                                             AppSettingsStore.DefaultMaxOvertimeHours);
+                var already = mine
+                    .Where(x => x.Kind == RequestRules.Overtime && x.From.Date == otDay.Date &&
+                                x.Status != LeaveStatus.Rejected && x.Status != LeaveStatus.Cancelled &&
+                                x.Start != null && x.End != null)
+                    .Sum(x => RequestRules.Hours(x.Start!.Value, x.End!.Value));
+                var hours = RequestRules.Hours(otStart, otEnd);
+
+                if (already + hours > max)
+                    errors["EndTime"] = already > 0
+                        ? $"Overtime is limited to {max} hours a day. You already filed {already:0.#} hour(s) on {otDay:MMM d}."
+                        : $"Overtime is limited to {max} hours a day. This request is {hours:0.#} hours.";
+            }
+
             if (errors.Any())
             {
                 foreach (var (field, text) in errors)
@@ -343,6 +363,23 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 BackLabel = isMine ? "My Requests" : isHr ? "Requests" : "Review Requests",
                 History = history.OrderBy(h => h.At).ToList()
             };
+
+            // Medical certificate, if this leave needs one.
+            if (r.Kind == RequestRules.Leave)
+            {
+                var doc = await _db.LeaveDocuments
+                    .Include(d => d.ReceivedBy)
+                    .FirstOrDefaultAsync(d => d.LeaveRequestId == r.Id);
+
+                if (doc != null)
+                {
+                    model.DocumentType = doc.DocumentType;
+                    model.DocumentIssued = $"{doc.IssuedBy} · issued {doc.IssuedOn:MMM d, yyyy}";
+                    model.DocumentReceived = doc.ReceivedAt == null ? null
+                        : $"Received by {(doc.ReceivedBy == null ? "HR" : (doc.ReceivedBy.FirstName + " " + doc.ReceivedBy.LastName).Trim())} on {doc.ReceivedAt:MMM d, yyyy}";
+                    model.CanMarkReceived = isHr && doc.ReceivedAt == null && !isMine;
+                }
+            }
 
             ViewData["Shell"] = await new NotificationCenter(_db, _userManager)
                 .ShellFor(user, isMine ? "my-requests" : isHr ? "hr-requests" : "reviews");

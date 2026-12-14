@@ -1,0 +1,82 @@
+@model Employee_Leave_and_Overtime_Management_System.ViewModel.OvertimeSummaryModel
+@{
+    Layout = "_ShyftLayout";
+    ViewData["Title"] = "Overtime";
+    var month = Model.Month.ToString("yyyy-MM");
+}
+
+<div class="page-head">
+    <div>
+        <h2>Overtime · @Model.Month.ToString("MMMM yyyy")</h2>
+        <p>Overtime hours per employee for payroll. Rejected and cancelled requests aren’t counted.</p>
+    </div>
+    <div class="year-nav" role="group" aria-label="Month">
+        <a class="btn btn-outline-plain btn-sm" href="/HR/Overtime?month=@Model.Month.AddMonths(-1).ToString("yyyy-MM")">‹ @Model.Month.AddMonths(-1).ToString("MMM")</a>
+        <a class="btn btn-outline-plain btn-sm" href="/HR/Overtime?month=@Model.Month.AddMonths(1).ToString("yyyy-MM")">@Model.Month.AddMonths(1).ToString("MMM") ›</a>
+        <a class="btn btn-primary btn-sm" href="/HR/OvertimeCsv?month=@month">Export to Excel (CSV)</a>
+    </div>
+</div>
+
+@if (TempData["Error"] is string err)
+{
+    <div class="notice notice-error" role="alert">@err</div>
+}
+
+<div class="stats-grid">
+    <div class="card stat-card">
+        <div class="stat-label">Approved hours</div>
+        <span class="stat-value">@Model.TotalApproved.ToString("0.#")</span>
+        <span class="muted small">Ready for payroll</span>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Pending hours</div>
+        <span class="stat-value">@Model.TotalPending.ToString("0.#")</span>
+        <span class="muted small">Still being reviewed</span>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Daily limit</div>
+        <span class="stat-value">@Model.MaxHoursPerDay h</span>
+        <form class="form-inline" method="post" action="/HR/OvertimeLimit">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="month" value="@month" />
+            <label class="sr-only" for="ot-max">Maximum overtime hours per day</label>
+            <input id="ot-max" name="hours" type="number" min="1" max="12" value="@Model.MaxHoursPerDay" class="input-sm" />
+            <button type="submit" class="btn btn-outline-plain btn-sm">Change</button>
+        </form>
+    </div>
+</div>
+
+<section class="card panel">
+    @if (!Model.Rows.Any())
+    {
+        <p class="empty">No overtime filed in @Model.Month.ToString("MMMM yyyy").</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Employee</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Requests</th>
+                        <th scope="col">Approved hours</th>
+                        <th scope="col">Pending hours</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td><span class="strong block">@r.Name</span><span class="muted xsmall">@r.EmployeeId</span></td>
+                            <td>@r.Department</td>
+                            <td>@r.Requests</td>
+                            <td class="strong">@r.ApprovedHours.ToString("0.##")</td>
+                            <td class="muted">@r.PendingHours.ToString("0.##")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

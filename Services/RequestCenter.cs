@@ -542,6 +542,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 case "hr-approve":
                     var deducted = "";
 
+                    // A leave that needs a medical certificate waits until HR has the paper.
+                    if (r.Kind == RequestRules.Leave &&
+                        await _db.LeaveDocuments.AnyAsync(d => d.LeaveRequestId == r.Id && d.ReceivedAt == null))
+                        return "Mark the medical certificate as received first (open the request's details).";
+
                     if (r.Kind == RequestRules.Leave && r.LeaveTypeId is int typeId)
                     {
                         var type = await _db.LeaveTypes.FindAsync(typeId);

@@ -69,6 +69,25 @@
     <span class="field-error" role="alert">@Model.Error</span>
 </section>
 
+@if (baseUrl == "/HR")
+{
+    var nextYear = DateTime.Today.Year + 1;
+    <section class="card panel">
+        <h3 class="subhead" style="margin:0">Start the @nextYear leave year</h3>
+        <p class="muted small">Gives every employee their @nextYear credits for each leave type they can file. Run it once near the end of the year; employees who already have @nextYear credits are skipped.</p>
+        <form class="form-inline" method="post" action="/HR/StartYear" onsubmit="return confirm('Create the @nextYear leave credits for every employee?');">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="year" value="@nextYear" />
+            <div class="field">
+                <label for="sy-carry">Carry over unused days (max per leave type)</label>
+                <input id="sy-carry" name="carryOver" type="number" min="0" max="30" step="1" value="0" class="input-sm" />
+            </div>
+            <button type="submit" class="btn btn-primary">Start @nextYear</button>
+        </form>
+        <span class="muted xsmall">0 = no carry-over. Maternity, Paternity and Solo Parent Leave never carry over.</span>
+    </section>
+}
+
 @foreach (var t in Model.Types)
 {
     @* ---------- Edit ---------- *@

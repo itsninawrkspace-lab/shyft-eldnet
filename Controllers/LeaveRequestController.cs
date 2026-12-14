@@ -252,6 +252,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     ModelState.AddModelError(nameof(model.StartDate),
                         "These dates are all weekends or holidays. Pick at least one working day.");
                 }
+                else if (leaveType.DocumentAfterDays is int docDays && requested >= docDays)
+                {
+                    // Sick Leave of 3+ working days, Maternity Leave: a medical certificate.
+                    model.DocIssuedBy = (model.DocIssuedBy ?? "").Trim();
+
+                    if (model.DocIssuedBy.Length == 0)
+                        ModelState.AddModelError(nameof(model.DocIssuedBy), "Enter the clinic or doctor that issued the medical certificate.");
+                    if (model.DocIssuedOn == null)
+                        ModelState.AddModelError(nameof(model.DocIssuedOn), "Enter the date the medical certificate was issued.");
+                    else if (model.DocIssuedOn.Value.Date > DateTime.Today)
+                        ModelState.AddModelError(nameof(model.DocIssuedOn), "The issue date can't be in the future.");
+                    if (!model.DocWillSubmit)
+                        ModelState.AddModelError(nameof(model.DocWillSubmit), "Confirm that you'll hand the original to HR.");
+                }
                 else if (requested > available)
                 {
                     ModelState.AddModelError(nameof(model.LeaveTypeId),
@@ -277,6 +291,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 editing.EndDate = end;
                 editing.Reason = model.Reason;
                 editing.Status = route.Status;
+                await SaveDocumentAsync(editing, leaveType!, model);
 
                 _db.ActivityLogs.Add(new ActivityLog
                 {
@@ -305,6 +320,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             };
             _db.LeaveRequests.Add(request);
             await _db.SaveChangesAsync();   // gives the request its id for the log tag
+            await SaveDocumentAsync(request, leaveType!, model);
 
             _db.ActivityLogs.Add(new ActivityLog
             {
@@ -363,6 +379,31 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // table HR manages) don't count. Fri → Mon = 2 days.
         private int DaysBetween(DateTime start, DateTime end)
             => LeaveRules.WorkingDays(start, end, Holidays);
+
+        // Saves (or removes) the medical certificate details of a leave.
+        // The caller saves the changes.
+        private async Task SaveDocumentAsync(LeaveRequest request, LeaveType type, LeaveRequestFormViewModel model)
+        {
+            var needed = type.DocumentAfterDays is int docDays &&
+                         DaysBetween(request.StartDate, request.EndDate) >= docDays;
+            var doc = await _db.LeaveDocuments.FirstOrDefaultAsync(d => d.LeaveRequestId == request.Id);
+
+            if (!needed)
+            {
+                if (doc != null) _db.LeaveDocuments.Remove(doc);
+                return;
+            }
+
+            if (doc == null)
+            {
+                doc = new LeaveDocument { LeaveRequestId = request.Id };
+                _db.LeaveDocuments.Add(doc);
+            }
+
+            doc.DocumentType = "Medical certificate";
+            doc.IssuedBy = model.DocIssuedBy ?? "";
+            doc.IssuedOn = model.DocIssuedOn?.Date ?? DateTime.Today;
+        }
 
         private HashSet<DateTime>? _holidays;
         private HashSet<DateTime> Holidays => _holidays ??= _db.Holidays.AsNoTracking()
@@ -467,7 +508,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 {
                     Id = type.Id,
                     Name = type.LeaveName,
-                    DaysLeft = balance.RemainingDays - held
+                    DaysLeft = balance.RemainingDays - held,
+                    DocumentAfterDays = type.DocumentAfterDays
                 });
             }
 

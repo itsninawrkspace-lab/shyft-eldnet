@@ -691,3 +691,4 @@ fieldset.form-section legend { font-size: 13px; font-weight: 700; letter-spacing
 .pw-checklist li::before { content: "○"; display: inline-block; width: 18px; }
 .pw-checklist li.ok { color: #4ADE80; }
 .pw-checklist li.ok::before { content: "✓"; }
+.inline-form { margin-top: 8px; }

@@ -330,6 +330,215 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // =====================================================
+        // OVERTIME SUMMARY (per employee per month, for payroll)
+        // GET  /HR/Overtime?month=2026-12
+        // GET  /HR/OvertimeCsv?month=2026-12   (opens in Excel)
+        // POST /HR/OvertimeLimit                (max hours per day)
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Overtime(string? month)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            ViewData["Shell"] = await Shell(user, "overtime");
+            return View("~/Views/Pages/OvertimeSummary.cshtml", await BuildOvertime(month));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> OvertimeCsv(string? month)
+        {
+            var model = await BuildOvertime(month);
+            var csv = new System.Text.StringBuilder();
+            csv.AppendLine("Employee ID,Name,Department,Requests,Approved hours,Pending hours");
+
+            foreach (var r in model.Rows)
+                csv.AppendLine(string.Join(",", Csv(r.EmployeeId), Csv(r.Name), Csv(r.Department),
+                    r.Requests, r.ApprovedHours.ToString("0.##"), r.PendingHours.ToString("0.##")));
+
+            csv.AppendLine($",Total,,{model.Rows.Sum(r => r.Requests)},{model.TotalApproved:0.##},{model.TotalPending:0.##}");
+
+            // UTF-8 with BOM so Excel shows names correctly.
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+            return File(bytes, "text/csv", $"overtime-{model.Month:yyyy-MM}.csv");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> OvertimeLimit(int hours, string? month)
+        {
+            if (hours < 1 || hours > 12)
+                TempData["Error"] = "Choose between 1 and 12 hours.";
+            else
+            {
+                await AppSettingsStore.SetAsync(_db, AppSettingsStore.MaxOvertimeHoursPerDay, hours.ToString());
+                await _db.SaveChangesAsync();
+                TempData["Toast"] = $"Overtime is now limited to {hours} hours a day.";
+            }
+
+            return Redirect("/HR/Overtime" + (string.IsNullOrEmpty(month) ? "" : "?month=" + Uri.EscapeDataString(month)));
+        }
+
+        private static string Csv(string value) =>
+            value.Contains(',') || value.Contains('"') ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;
+
+        private async Task<OvertimeSummaryModel> BuildOvertime(string? month)
+        {
+            var start = DateTime.TryParseExact(month, "yyyy-MM", null, System.Globalization.DateTimeStyles.None, out var m)
+                ? m
+                : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var end = start.AddMonths(1);
+
+            var ot = await _db.OvertimeRequests
+                .Include(o => o.Employee).ThenInclude(e => e!.Department)
+                .Include(o => o.Employee).ThenInclude(e => e!.ApplicationUser)
+                .Where(o => o.OvertimeDate >= start && o.OvertimeDate < end &&
+                            o.StatusId != StatusIds.Rejected && o.StatusId != StatusIds.Cancelled)
+                .ToListAsync();
+
+            return new OvertimeSummaryModel
+            {
+                Month = start,
+                MaxHoursPerDay = await AppSettingsStore.GetIntAsync(_db, AppSettingsStore.MaxOvertimeHoursPerDay,
+                                                                    AppSettingsStore.DefaultMaxOvertimeHours),
+                Rows = ot.Where(o => o.Employee != null)
+                    .GroupBy(o => o.EmployeeId)
+                    .Select(g =>
+                    {
+                        var e = g.First().Employee!;
+                        return new OvertimeSummaryRow
+                        {
+                            EmployeeId = e.ApplicationUser?.EmployeeNumber ?? "—",
+                            Name = $"{e.FirstName} {e.LastName}".Trim(),
+                            Department = e.Department?.DepartmentName ?? "—",
+                            Requests = g.Count(),
+                            ApprovedHours = g.Where(o => o.StatusId == StatusIds.Approved).Sum(o => o.Hours),
+                            PendingHours = g.Where(o => o.StatusId != StatusIds.Approved).Sum(o => o.Hours)
+                        };
+                    })
+                    .OrderBy(r => r.Department).ThenBy(r => r.Name)
+                    .ToList()
+            };
+        }
+
+        // =====================================================
+        // START A NEW LEAVE YEAR
+        // POST /HR/StartYear   year, carryOver (max unused days carried per leave type)
+        // Creates next year's LeaveCredits (+ LeaveBalances) for every employee.
+        // =====================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> StartYear(int year, int? carryOver)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            if (year < DateTime.Today.Year || year > DateTime.Today.Year + 1)
+            {
+                TempData["Error"] = "You can only start this year or next year.";
+                return Redirect("/HR/LeaveTypes");
+            }
+
+            var carry = Math.Clamp(carryOver ?? 0, 0, 30);
+            var types = await _db.LeaveTypes.ToListAsync();
+            var employees = await _db.Employees.ToListAsync();
+
+            var previous = await new LeaveLedger(_db).CreditsAsync(null, year - 1);
+            var existing = (await _db.LeaveCredits
+                    .Where(c => c.Year == year)
+                    .Select(c => new { c.EmployeeId, c.LeaveTypeId })
+                    .ToListAsync())
+                .Select(c => (c.EmployeeId, c.LeaveTypeId))
+                .ToHashSet();
+
+            var created = 0;
+
+            foreach (var e in employees)
+            {
+                foreach (var t in types.Where(t => LeaveRules.IsEligible(t, e)))
+                {
+                    if (existing.Contains((e.Id, t.Id))) continue;
+
+                    // Unused days carried over, only for everyday leave (not Maternity,
+                    // Paternity or Solo Parent Leave).
+                    var carried = 0;
+                    if (carry > 0 && t.EligibleSex == null && !t.MarriedOnly && !t.SoloParentOnly)
+                    {
+                        var (_, left) = LeaveLedger.Of(previous, e.Id, t);
+                        carried = Math.Min(carry, Math.Max(0, left));
+                    }
+
+                    var days = Math.Min(365, t.DefaultDays + carried);
+                    _db.LeaveCredits.Add(new LeaveCredit
+                    {
+                        EmployeeId = e.Id,
+                        LeaveTypeId = t.Id,
+                        Year = year,
+                        Days = days,
+                        Balance = new LeaveBalance { RemainingDays = days }
+                    });
+                    created++;
+                }
+            }
+
+            _db.ActivityLogs.Add(new ActivityLog
+            {
+                Action = "Leave Year Started",
+                Description = $"Started the {year} leave year: {created} leave credit(s) created" +
+                              (carry > 0 ? $", up to {carry} unused day(s) carried over per leave type" : ""),
+                PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                CreatedAt = DateTime.Now
+            });
+            await _db.SaveChangesAsync();
+
+            TempData["Toast"] = created == 0
+                ? $"Everyone already has {year} credits."
+                : $"{year} started: {created} leave credit(s) created" + (carry > 0 ? $" with up to {carry} day(s) carried over." : ".");
+            return Redirect("/HR/LeaveTypes");
+        }
+
+        // =====================================================
+        // MEDICAL CERTIFICATE RECEIVED
+        // POST /HR/DocumentReceived/{leaveRequestId}
+        // =====================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DocumentReceived(int id)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var doc = await _db.LeaveDocuments
+                .Include(d => d.LeaveRequest).ThenInclude(r => r!.Employee)
+                .FirstOrDefaultAsync(d => d.LeaveRequestId == id);
+
+            if (doc != null && doc.ReceivedAt == null)
+            {
+                doc.ReceivedById = user.Id;
+                doc.ReceivedAt = DateTime.Now;
+
+                var owner = doc.LeaveRequest?.Employee == null ? "the employee"
+                    : $"{doc.LeaveRequest.Employee.FirstName} {doc.LeaveRequest.Employee.LastName}".Trim();
+
+                _db.ActivityLogs.Add(new ActivityLog
+                {
+                    Action = "Document Received",
+                    Description = $"Received {owner}'s {doc.DocumentType.ToLowerInvariant()} for leave request #{id}",
+                    PerformedBy = $"{user.FirstName} {user.LastName}".Trim(),
+                    CreatedAt = DateTime.Now
+                });
+                await _db.SaveChangesAsync();
+
+                TempData["Toast"] = $"{doc.DocumentType} marked as received. You can approve the leave now.";
+            }
+
+            return Redirect($"/Requests/Details/{id}?kind=Leave");
+        }
+
+        // =====================================================
         // HOLIDAYS (leave days skip weekends and these dates)
         // GET  /HR/Holidays?year=2026
         // POST /HR/AddHoliday      date, name

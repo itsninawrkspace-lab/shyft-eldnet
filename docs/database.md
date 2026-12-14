@@ -1,7 +1,7 @@
 # Shyft database: ERD and data dictionary
 
 Database: `employmentleaveandovertimemanagementdb` (MySQL 5.7 / 8.0), created by EF Core migrations.
-Last updated with migration `20261214120000_HistoryAndLookups`.
+Last updated with migration `20261214180000_LeaveDocuments`.
 
 ## ERD
 
@@ -27,7 +27,12 @@ erDiagram
     RequestStatuses ||--o{ UnderTimeRequest : "StatusId"
     RequestStatuses ||--o{ RequestHistories : "StatusId"
     DecisionReasons ||--o{ RequestHistories : "ReasonId"
+    CivilStatuses ||--o{ Employees : "CivilStatusId"
+    LeaveRequests ||--o| LeaveDocuments : "LeaveRequestId"
+    AspNetUsers ||--o{ LeaveDocuments : "ReceivedById"
 ```
+
+`Holidays` has no relationships: leave days skip weekends and the dates in it.
 
 `RequestHistories.RequestType + RequestId` points to a row in LeaveRequests, OvertimeRequests or
 UnderTimeRequest (one history table for all three request types).
@@ -46,10 +51,19 @@ UnderTimeRequest (one history table for all three request types).
 | | Name | varchar(60) | Unique | Picked when a request is rejected or returned |
 | **Positions** | Id | int | PK | |
 | | Name | varchar(100) | Unique (AK) | Employees.Position points here; new positions are added automatically |
+| **CivilStatuses** | Id | int | PK | 1 Single, 2 Married, 3 Widowed, 4 Separated |
+| | Name | varchar(20) | Unique | |
+| **Holidays** | Id | int | PK | Managed by HR (HR → Holidays) |
+| | Date | date | Unique | Not counted as a leave day |
+| | Name | varchar(100) | | e.g. Rizal Day |
 | **LeaveTypes** | Id | int | PK | |
 | | LeaveName | varchar | | Vacation, Sick, Maternity (105 days, RA 11210), … |
 | | Description | varchar | | |
 | | DefaultDays | int | | Yearly days given to each employee |
+| | EligibleSex | varchar(6) | | Female (Maternity), Male (Paternity), null = anyone |
+| | MarriedOnly | bool | | Paternity Leave |
+| | SoloParentOnly | bool | | Solo Parent Leave |
+| | DocumentAfterDays | int | | Medical certificate needed from this many working days (Sick 3, Maternity 1) |
 
 ### People and organization
 
@@ -71,6 +85,9 @@ UnderTimeRequest (one history table for all three request types).
 | | Position | varchar(100) | FK → Positions.Name | |
 | | HireDate | datetime | | |
 | | DepartmentId | int | FK → Departments | |
+| | Sex | varchar(6) | | Female / Male (leave eligibility) |
+| | CivilStatusId | int | FK → CivilStatuses | |
+| | IsSoloParent | bool | | |
 
 ### Leave credits and balances
 
@@ -98,6 +115,13 @@ UnderTimeRequest (one history table for all three request types).
 | | DateFiled | datetime | | |
 | **OvertimeRequests** | Id, EmployeeId, OvertimeDate, StartTime, EndTime, Hours, Reason, StatusId, DateFiled | | | StatusId FK → RequestStatuses |
 | **UnderTimeRequest** | Id, EmployeeId, RequestDate, RequestedStartTime, RequestedEndTime, Reason, StatusId, DateFiled | | | StatusId FK → RequestStatuses |
+| **LeaveDocuments** | Id | int | PK | Supporting document of a leave (no file stored) |
+| | LeaveRequestId | int | FK → LeaveRequests, unique | |
+| | DocumentType | varchar(60) | | Medical certificate |
+| | IssuedBy | varchar(100) | | Clinic or doctor |
+| | IssuedOn | date | | |
+| | ReceivedById | varchar(255) | FK → AspNetUsers | The HR who received the paper |
+| | ReceivedAt | datetime | | Null = not handed in yet (HR can't approve) |
 | **RequestHistories** | Id | int | PK | One row per step of a request |
 | | RequestType | varchar(10) | Index | Leave / Overtime / Undertime |
 | | RequestId | int | Index | Id in that request table |
@@ -113,7 +137,7 @@ UnderTimeRequest (one history table for all three request types).
 | Table | Column | Type | Key | Notes |
 |---|---|---|---|---|
 | **AppSettings** (was SystemSettings) | Id | int | PK | App-wide settings |
-| | SettingKey | varchar(100) | Unique | e.g. AllowNewRegistrations |
+| | SettingKey | varchar(100) | Unique | e.g. MaxOvertimeHoursPerDay, SystemName |
 | | SettingValue | varchar(500) | | |
 | **UserPreferences** | Id | int | PK | Per-user values |
 | | UserId | varchar(255) | FK → AspNetUsers | Unique with Name |

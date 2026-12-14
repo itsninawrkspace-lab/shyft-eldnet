@@ -176,7 +176,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 .Where(e => e.ApplicationUser != null)
                 .OrderBy(e => e.FirstName).ThenBy(e => e.LastName)
                 .ToListAsync();
-            var balances = await _db.LeaveBalances.ToListAsync();
+            var credits = await new LeaveLedger(_db).CreditsAsync();
 
             var model = new EmployeesPageModel
             {
@@ -199,13 +199,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Active = e.ApplicationUser.IsActive,
                     Credits = types.Select(t =>
                     {
-                        var b = balances.FirstOrDefault(x => x.EmployeeId == e.Id && x.LeaveTypeId == t.Id);
+                        var (total, left) = LeaveLedger.Of(credits, e.Id, t);
                         return new CreditModel
                         {
                             TypeId = t.Id,
                             TypeName = t.LeaveName,
-                            Total = b?.TotalDays ?? t.DefaultDays,
-                            Used = b?.UsedDays ?? 0
+                            Total = total,
+                            Used = total - left
                         };
                     }).ToList()
                 });
@@ -232,7 +232,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             }
 
             var types = await _db.LeaveTypes.ToListAsync();
-            var balances = await _db.LeaveBalances.Where(b => b.EmployeeId == id).ToListAsync();
+            var ledger = new LeaveLedger(_db);
+            var credits = await ledger.CreditsAsync(new[] { id });
             var changes = new List<string>();
 
             // Check everything first, so nothing is half saved.
@@ -241,7 +242,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var type = types.FirstOrDefault(t => t.Id == typeId);
                 if (type == null) continue;
 
-                var used = balances.FirstOrDefault(b => b.LeaveTypeId == typeId)?.UsedDays ?? 0;
+                var (credited, left) = LeaveLedger.Of(credits, id, type);
+                var used = credited - left;
 
                 if (AdminRules.CheckCredits(type.LeaveName, total, used) is string error)
                 {
@@ -255,18 +257,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var type = types.FirstOrDefault(t => t.Id == typeId);
                 if (type == null) continue;
 
-                var balance = balances.FirstOrDefault(b => b.LeaveTypeId == typeId);
+                var credit = await ledger.GetOrCreateAsync(id, type);
+                var days = (int)total;
 
-                if (balance == null)
+                if (credit.Days != days)
                 {
-                    balance = new LeaveBalance { EmployeeId = id, LeaveTypeId = typeId, TotalDays = type.DefaultDays, UsedDays = 0 };
-                    _db.LeaveBalances.Add(balance);
-                }
-
-                if (balance.TotalDays != total)
-                {
-                    changes.Add($"{type.LeaveName} {balance.TotalDays:0.#} → {total:0.#}");
-                    balance.TotalDays = total;
+                    // Days already used stay used; the remaining days follow the new total.
+                    var usedDays = credit.Days - credit.Balance!.RemainingDays;
+                    changes.Add($"{type.LeaveName} {credit.Days} → {days}");
+                    credit.Days = days;
+                    credit.Balance.RemainingDays = Math.Max(0, days - usedDays);
                 }
             }
 
@@ -305,10 +305,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         private async Task<LeaveTypesPageModel> BuildLeaveTypes()
         {
             var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
-            var used = await _db.LeaveBalances
-                .GroupBy(b => b.LeaveTypeId)
-                .Select(g => new { g.Key, Used = g.Sum(b => b.UsedDays) })
-                .ToListAsync();
+            var used = (await new LeaveLedger(_db).CreditsAsync())
+                .GroupBy(c => c.LeaveTypeId)
+                .Select(g => new { g.Key, Used = g.Sum(c => c.Days - (c.Balance?.RemainingDays ?? c.Days)) })
+                .ToList();
             var filed = await _db.LeaveRequests
                 .GroupBy(r => r.LeaveTypeId)
                 .Select(g => new { g.Key, Count = g.Count() })
@@ -351,7 +351,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 return View("~/Views/Pages/LeaveTypes.cshtml", model);
             }
 
-            _db.LeaveTypes.Add(new LeaveType { LeaveName = name, DefaultDays = days!.Value });
+            _db.LeaveTypes.Add(new LeaveType { LeaveName = name, DefaultDays = (int)days!.Value });
             Log(user, "Leave Type Added", $"Added leave type {name} ({days:0.#} days)");
             await _db.SaveChangesAsync();
 
@@ -388,18 +388,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             // Employees still on the old default move to the new one.
             var moved = 0;
 
-            foreach (var b in await _db.LeaveBalances.Where(b => b.LeaveTypeId == id).ToListAsync())
+            var year = LeaveLedger.ThisYear;
+
+            foreach (var c in await _db.LeaveCredits.Include(c => c.Balance)
+                         .Where(c => c.LeaveTypeId == id && c.Year == year).ToListAsync())
             {
-                if (AdminRules.NewTotalAfterDefaultChange(type.DefaultDays, days!.Value, b.TotalDays, b.UsedDays) is decimal newTotal)
+                var usedDays = c.Days - (c.Balance?.RemainingDays ?? c.Days);
+
+                if (AdminRules.NewTotalAfterDefaultChange(type.DefaultDays, days!.Value, c.Days, usedDays) is decimal newTotal)
                 {
-                    b.TotalDays = newTotal;
+                    c.Days = (int)newTotal;
+                    if (c.Balance != null) c.Balance.RemainingDays = Math.Max(0, c.Days - usedDays);
                     moved++;
                 }
             }
 
             var what = type.LeaveName == name ? name : $"{type.LeaveName} to {name}";
             type.LeaveName = name;
-            type.DefaultDays = days!.Value;
+            type.DefaultDays = (int)days!.Value;
 
             Log(user, "Leave Type Edited", $"Edited leave type {what} ({days:0.#} days)");
             await _db.SaveChangesAsync();
@@ -426,7 +432,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
             var blocked = AdminRules.CheckDeleteLeaveType(type.LeaveName,
                 await _db.LeaveRequests.CountAsync(r => r.LeaveTypeId == id),
-                await _db.LeaveBalances.AnyAsync(b => b.LeaveTypeId == id && b.UsedDays > 0));
+                await _db.LeaveCredits.AnyAsync(c => c.LeaveTypeId == id && c.Balance != null && c.Balance.RemainingDays < c.Days));
 
             if (blocked != null)
             {
@@ -434,7 +440,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 return RedirectToAction(nameof(LeaveTypes));
             }
 
-            _db.LeaveBalances.RemoveRange(await _db.LeaveBalances.Where(b => b.LeaveTypeId == id).ToListAsync());
+            // Its credits (and their balances, by cascade) go with it.
+            _db.LeaveCredits.RemoveRange(await _db.LeaveCredits.Where(c => c.LeaveTypeId == id).ToListAsync());
             _db.LeaveTypes.Remove(type);
             Log(user, "Leave Type Deleted", $"Deleted leave type {type.LeaveName}");
             await _db.SaveChangesAsync();
@@ -455,7 +462,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var today = DateTime.Today;
             var all = await Requests_.LoadAsync();
             var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
-            var balances = await _db.LeaveBalances.ToListAsync();
+            var credits = await new LeaveLedger(_db).CreditsAsync();
             var departments = await _db.Departments.OrderBy(d => d.DepartmentName).ToListAsync();
 
             // Staff = active accounts with an employee record (not the Admin).
@@ -471,10 +478,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var approved = all.Count(r => r.Status == LeaveStatus.Approved);
             var rejected = all.Count(r => r.Status == LeaveStatus.Rejected);
 
-            decimal Total(int employeeId, LeaveType t) =>
-                balances.FirstOrDefault(b => b.EmployeeId == employeeId && b.LeaveTypeId == t.Id)?.TotalDays ?? t.DefaultDays;
-            decimal Used(int employeeId, int typeId) =>
-                balances.FirstOrDefault(b => b.EmployeeId == employeeId && b.LeaveTypeId == typeId)?.UsedDays ?? 0;
+            decimal Total(int employeeId, LeaveType t) => LeaveLedger.Of(credits, employeeId, t).Credited;
+            decimal Used(int employeeId, LeaveType t)
+            {
+                var (credited, left) = LeaveLedger.Of(credits, employeeId, t);
+                return credited - left;
+            }
 
             var model = new HrReportsModel
             {
@@ -493,7 +502,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 {
                     Name = t.LeaveName,
                     Credits = staff.Sum(e => Total(e.Id, t)),
-                    Used = staff.Sum(e => Used(e.Id, t.Id)),
+                    Used = staff.Sum(e => Used(e.Id, t)),
                     Pending = all.Where(r => r.Kind == RequestRules.Leave && r.LeaveTypeId == t.Id &&
                                              staffIds.Contains(r.Employee.Id) &&
                                              (r.Status == LeaveStatus.PendingHead || r.Status == LeaveStatus.PendingHR))
@@ -511,7 +520,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                         Name = d.DepartmentName,
                         Head = head == null ? "—" : $"{head.FirstName} {head.LastName}".Trim(),
                         Employees = members.Count,
-                        DaysUsed = members.Sum(e => types.Sum(t => Used(e.Id, t.Id))),
+                        DaysUsed = members.Sum(e => types.Sum(t => Used(e.Id, t))),
                         Approved = all.Count(r => ids.Contains(r.Employee.Id) && r.Status == LeaveStatus.Approved),
                         Pending = all.Count(r => ids.Contains(r.Employee.Id) &&
                                                  (r.Status == LeaveStatus.PendingHead || r.Status == LeaveStatus.PendingHR)),
@@ -537,9 +546,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         {
             var shell = await new NotificationCenter(_db, _userManager).ShellFor(user, page);
             shell.MenuCounts["hr-requests"] =
-                await _db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.PendingHR) +
-                await _db.OvertimeRequests.CountAsync(r => r.Status == LeaveStatus.PendingHR) +
-                await _db.UnderTimeRequest.CountAsync(r => r.Status == LeaveStatus.PendingHR);
+                await _db.LeaveRequests.CountAsync(r => r.StatusId == StatusIds.PendingHR) +
+                await _db.OvertimeRequests.CountAsync(r => r.StatusId == StatusIds.PendingHR) +
+                await _db.UnderTimeRequest.CountAsync(r => r.StatusId == StatusIds.PendingHR);
             return shell;
         }
 

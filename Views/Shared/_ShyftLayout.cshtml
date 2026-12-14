@@ -24,8 +24,8 @@
             }
 
             // Accounts the Admin created start with the default password until it's changed.
-            var flag = "default-pw:" + me.Id;
-            usesDefaultPassword = ShyftDb.SystemSettings.Any(s => s.SettingKey == flag);
+            usesDefaultPassword = ShyftDb.UserPreferences.Any(p =>
+                p.UserId == me.Id && p.Name == Employee_Leave_and_Overtime_Management_System.Models.UserPreference.DefaultPassword);
         }
     }
 
@@ -97,13 +97,7 @@
                 <a href="@UrlFor("profile")" class="nav-link @(shell.ActivePage == "profile" ? "active" : "")" aria-current="@(shell.ActivePage == "profile" ? "page" : null)">
                     @ShyftIcons.Get("user")<span>My Profile</span>
                 </a>
-                @if (preview || shell.Role != "Admin")
-                {
-                    @* The System Administrator receives the Contact messages (Notifications), so no About & Contact. *@
-                    <a href="@(preview ? "/Preview/About" : "/Me/About")" class="nav-link @(shell.ActivePage == "about" ? "active" : "")" aria-current="@(shell.ActivePage == "about" ? "page" : null)">
-                        @ShyftIcons.Get("alert")<span>About &amp; Contact</span>
-                    </a>
-                }
+                @* About & Contact is on the login page (outside the system), not in the sidebar. *@
                 <form asp-controller="@(preview ? "Preview" : "Account")" asp-action="Logout" method="post">
                     <button type="submit" class="nav-link nav-button">@ShyftIcons.Get("logout")<span>Sign Out</span></button>
                 </form>

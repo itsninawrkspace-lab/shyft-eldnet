@@ -30,8 +30,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Models.Request
         [StringLength(500)]
         public string Reason { get; set; } = string.Empty;
 
-        [StringLength(20)]
-        public string Status { get; set; } = "Pending";
+        // Foreign key → RequestStatuses (Pending, Pending HR Review, Approved, ...)
+        [Required]
+        public int StatusId { get; set; } = StatusIds.PendingHead;
+
+        public RequestStatus? RequestStatus { get; set; }
+
+        // The status name for the pages (not a column; it reads/writes StatusId).
+        // In database queries compare StatusId, e.g. r.StatusId == StatusIds.Approved.
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public string Status
+        {
+            get => StatusIds.NameOf(StatusId);
+            set => StatusId = StatusIds.IdOf(value);
+        }
 
         public DateTime DateFiled { get; set; } = DateTime.Now;
 

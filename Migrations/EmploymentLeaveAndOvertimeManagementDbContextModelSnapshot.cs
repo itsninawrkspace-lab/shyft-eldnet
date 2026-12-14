@@ -218,25 +218,48 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("LeaveCreditId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RemainingDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveCreditId")
+                        .IsUnique();
+
+                    b.ToTable("LeaveBalances");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveCredit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Days")
+                        .HasColumnType("int");
+
                     b.Property<int>("EmployeeId")
                         .HasColumnType("int");
 
                     b.Property<int>("LeaveTypeId")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("TotalDays")
-                        .HasColumnType("decimal(65,30)");
-
-                    b.Property<decimal>("UsedDays")
-                        .HasColumnType("decimal(65,30)");
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EmployeeId");
-
                     b.HasIndex("LeaveTypeId");
 
-                    b.ToTable("LeaveBalances");
+                    b.HasIndex("EmployeeId", "LeaveTypeId", "Year")
+                        .IsUnique();
+
+                    b.ToTable("LeaveCredits");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveType", b =>
@@ -247,8 +270,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("DefaultDays")
-                        .HasColumnType("decimal(65,30)");
+                    b.Property<int>("DefaultDays")
+                        .HasColumnType("int");
 
                     b.Property<string>("Description")
                         .HasMaxLength(250)
@@ -292,16 +315,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                    b.Property<int>("StatusId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("LeaveTypeId");
+
+                    b.HasIndex("StatusId");
 
                     b.ToTable("LeaveRequests");
                 });
@@ -337,14 +360,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("time(6)");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                    b.Property<int>("StatusId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId");
+
+                    b.HasIndex("StatusId");
 
                     b.ToTable("OvertimeRequests");
                 });
@@ -377,16 +400,69 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<TimeSpan>("RequestedStartTime")
                         .HasColumnType("time(6)");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                    b.Property<int>("StatusId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId");
 
+                    b.HasIndex("StatusId");
+
                     b.ToTable("UnderTimeRequest");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.RequestStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("RequestStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Pending"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Pending HR Review"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Approved"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Rejected"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Returned"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Cancelled"
+                        });
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.SystemSetting", b =>
@@ -412,7 +488,37 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("SettingKey")
                         .IsUnique();
 
-                    b.ToTable("SystemSettings");
+                    b.ToTable("AppSettings");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.UserPreference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("UserPreferences");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -441,78 +547,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.ToTable("AspNetRoles", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("RoleId")
-                        .IsRequired()
-                        .HasColumnType("varchar(255)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("AspNetRoleClaims", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("varchar(255)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AspNetUserClaims", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
-                {
-                    b.Property<string>("LoginProvider")
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("ProviderKey")
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("ProviderDisplayName")
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("varchar(255)");
-
-                    b.HasKey("LoginProvider", "ProviderKey");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AspNetUserLogins", (string)null);
-                });
-
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
                 {
                     b.Property<string>("UserId")
@@ -526,25 +560,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("AspNetUserRoles", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("LoginProvider")
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("Value")
-                        .HasColumnType("longtext");
-
-                    b.HasKey("UserId", "LoginProvider", "Name");
-
-                    b.ToTable("AspNetUserTokens", (string)null);
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Employee", b =>
@@ -566,14 +581,25 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveBalance", b =>
                 {
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.LeaveCredit", "LeaveCredit")
+                        .WithOne("Balance")
+                        .HasForeignKey("Employee_Leave_and_Overtime_Management_System.Models.LeaveBalance", "LeaveCreditId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LeaveCredit");
+                });
+
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveCredit", b =>
+                {
                     b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.Employee", "Employee")
-                        .WithMany("LeaveBalances")
+                        .WithMany("LeaveCredits")
                         .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.LeaveType", "LeaveType")
-                        .WithMany("LeaveBalances")
+                        .WithMany("LeaveCredits")
                         .HasForeignKey("LeaveTypeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -597,9 +623,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.RequestStatus", "RequestStatus")
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Employee");
 
                     b.Navigation("LeaveType");
+
+                    b.Navigation("RequestStatus");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Request.OvertimeRequest", b =>
@@ -610,7 +644,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.RequestStatus", "RequestStatus")
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Employee");
+
+                    b.Navigation("RequestStatus");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Request.UnderTimeRequest", b =>
@@ -621,34 +663,26 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.RequestStatus", "RequestStatus")
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Employee");
+
+                    b.Navigation("RequestStatus");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.UserPreference", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
-                {
-                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", null)
+                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
-                {
-                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
@@ -666,15 +700,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
-                {
-                    b.HasOne("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Department", b =>
                 {
                     b.Navigation("Employees");
@@ -682,7 +707,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Employee", b =>
                 {
-                    b.Navigation("LeaveBalances");
+                    b.Navigation("LeaveCredits");
 
                     b.Navigation("LeaveRequests");
 
@@ -691,9 +716,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Navigation("UnderTimeRequests");
                 });
 
+            modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveCredit", b =>
+                {
+                    b.Navigation("Balance");
+                });
+
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveType", b =>
                 {
-                    b.Navigation("LeaveBalances");
+                    b.Navigation("LeaveCredits");
 
                     b.Navigation("LeaveRequests");
                 });

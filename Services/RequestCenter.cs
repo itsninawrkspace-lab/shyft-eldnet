@@ -275,7 +275,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             var today = DateTime.Today;
 
             var leave = await _db.LeaveRequests
-                .Where(r => r.EmployeeId == employeeId && r.Status == LeaveStatus.Approved && r.EndDate >= today)
+                .Where(r => r.EmployeeId == employeeId && r.StatusId == StatusIds.Approved && r.EndDate >= today)
                 .Select(r => new { r.StartDate, r.EndDate })
                 .ToListAsync();
 
@@ -309,7 +309,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             var result = new List<Away>();
 
             var onLeave = await _db.LeaveRequests
-                .Where(r => r.Status == LeaveStatus.Approved && r.StartDate <= today && r.EndDate >= today)
+                .Where(r => r.StatusId == StatusIds.Approved && r.StartDate <= today && r.EndDate >= today)
                 .Select(r => r.EmployeeId)
                 .Distinct()
                 .ToListAsync();
@@ -530,27 +530,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                     if (r.Kind == RequestRules.Leave && r.LeaveTypeId is int typeId)
                     {
                         var type = await _db.LeaveTypes.FindAsync(typeId);
-                        var balance = await _db.LeaveBalances.FirstOrDefaultAsync(b =>
-                            b.EmployeeId == r.Employee.Id && b.LeaveTypeId == typeId);
+                        if (type == null) return "That leave type no longer exists.";
 
-                        if (balance == null)
-                        {
-                            balance = new LeaveBalance
-                            {
-                                EmployeeId = r.Employee.Id,
-                                LeaveTypeId = typeId,
-                                TotalDays = type?.DefaultDays ?? 0,
-                                UsedDays = 0
-                            };
-                            _db.LeaveBalances.Add(balance);
-                        }
-
-                        var left = balance.TotalDays - balance.UsedDays;
+                        // This year's credits and remaining days (created from the default if missing).
+                        var balance = (await new LeaveLedger(_db).GetOrCreateAsync(r.Employee.Id, type)).Balance!;
+                        var left = balance.RemainingDays;
 
                         if (!RequestRules.HasCredits(left, r.Days))
-                            return $"Not enough credits: {r.OwnerName} has {left:0.#} {r.Title} day(s) left. Return or reject it instead.";
+                            return $"Not enough credits: {r.OwnerName} has {left} {r.Title} day(s) left. Return or reject it instead.";
 
-                        balance.UsedDays += r.Days;
+                        // Only HR approval takes the days off the remaining balance.
+                        balance.RemainingDays -= (int)Math.Ceiling(r.Days);
                         deducted = $" {r.Days:0.#} day(s) deducted.";
                     }
 

@@ -128,26 +128,22 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     .ToList();
 
                 // ---------- Leave balances ----------
-                // A leave type without a balance row yet shows its default days.
+                // A leave type without credits yet this year shows its default days.
                 var types = await _dbContext.LeaveTypes
                     .OrderBy(t => t.LeaveName)
                     .ToListAsync();
 
-                var balances = await _dbContext.LeaveBalances
-                    .Where(b => b.EmployeeId == employeeId)
-                    .ToListAsync();
+                var credits = await new LeaveLedger(_dbContext).CreditsAsync(new[] { employeeId });
 
                 foreach (var type in types)
                 {
-                    var balance = balances.FirstOrDefault(b => b.LeaveTypeId == type.Id);
-                    var total = balance?.TotalDays ?? type.DefaultDays;
-                    var used = balance?.UsedDays ?? 0;
+                    var (total, left) = LeaveLedger.Of(credits, employeeId, type);
 
                     model.Balances.Add(new BalanceLineModel
                     {
                         Name = type.LeaveName,
                         Total = total,
-                        Left = Math.Max(0, total - used)
+                        Left = Math.Max(0, left)
                     });
                 }
 
@@ -162,7 +158,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var teamLeave = await _dbContext.LeaveRequests
                     .Include(r => r.Employee)
                     .Include(r => r.LeaveType)
-                    .Where(r => r.Status == "Approved" &&
+                    .Where(r => r.StatusId == StatusIds.Approved &&
                                 r.Employee != null &&
                                 r.Employee.DepartmentId == employee.DepartmentId &&
                                 r.EmployeeId != employeeId &&

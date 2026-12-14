@@ -15,14 +15,15 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         [StringLength(250)]
         public string? Description { get; set; }
 
+        // Whole days per year (e.g. 15; Maternity Leave 105)
         [Range(0, 365)]
-        public decimal DefaultDays { get; set; }
+        public int DefaultDays { get; set; }
 
         // Navigation properties
         public ICollection<LeaveRequest> LeaveRequests { get; set; }
             = new List<LeaveRequest>();
 
-        public ICollection<LeaveBalance> LeaveBalances { get; set; }
-            = new List<LeaveBalance>();
+        public ICollection<LeaveCredit> LeaveCredits { get; set; }
+            = new List<LeaveCredit>();
     }
 }

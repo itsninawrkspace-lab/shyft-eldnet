@@ -76,8 +76,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                 if (result.Succeeded)
                 {
-                    var flag = await _db.SystemSettings.FirstOrDefaultAsync(s => s.SettingKey == "default-pw:" + user.Id);
-                    if (flag != null) _db.SystemSettings.Remove(flag);
+                    var flag = await _db.UserPreferences.FirstOrDefaultAsync(p =>
+                        p.UserId == user.Id && p.Name == UserPreference.DefaultPassword);
+                    if (flag != null) _db.UserPreferences.Remove(flag);
 
                     _db.ActivityLogs.Add(new ActivityLog
                     {
@@ -105,7 +106,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         private async Task<bool> UsesDefaultPassword(string userId) =>
-            await _db.SystemSettings.AnyAsync(s => s.SettingKey == "default-pw:" + userId);
+            await _db.UserPreferences.AnyAsync(p => p.UserId == userId && p.Name == UserPreference.DefaultPassword);
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -287,9 +288,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             }
             else
             {
-                var balances = await _db.LeaveBalances
-                    .Where(b => b.EmployeeId == employee.Id)
-                    .ToListAsync();
+                var credits = await new LeaveLedger(_db).CreditsAsync(new[] { employee.Id }, year);
 
                 var leave = await _db.LeaveRequests
                     .Include(r => r.LeaveType)
@@ -302,7 +301,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
 
                 foreach (var type in types)
                 {
-                    var balance = balances.FirstOrDefault(b => b.LeaveTypeId == type.Id);
+                    var (credited, remaining) = LeaveLedger.Of(credits, employee.Id, type);
                     var approved = leave
                         .Where(r => r.LeaveTypeId == type.Id && r.Status == "Approved")
                         .Sum(r => Days(r.StartDate, r.EndDate));
@@ -310,9 +309,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     model.Rows.Add(new BalanceRowModel
                     {
                         Name = type.LeaveName,
-                        // No balance row yet: the leave type's default days.
-                        Credits = balance?.TotalDays ?? type.DefaultDays,
-                        Used = balance?.UsedDays ?? approved,
+                        // No credits yet for the year: the leave type's default days.
+                        Credits = credited,
+                        Used = credits.Any(c => c.EmployeeId == employee.Id && c.LeaveTypeId == type.Id)
+                            ? credited - remaining
+                            : approved,
                         Pending = leave
                             .Where(r => r.LeaveTypeId == type.Id && r.Status.StartsWith("Pending"))
                             .Sum(r => Days(r.StartDate, r.EndDate))

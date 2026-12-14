@@ -2,8 +2,9 @@
 @using Employee_Leave_and_Overtime_Management_System.ViewModel
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 @{
-    // Signed in: the normal sidebar layout. Signed out (opened from the login page): the public one.
-    Layout = Model.SignedIn ? "_ShyftLayout" : "_ShyftPublicLayout";
+    // About & Contact lives outside the system: it's opened from the login page
+    // and always uses the public layout (no sidebar), signed in or not.
+    Layout = "_ShyftPublicLayout";
     ViewData["Title"] = "About & Contact";
     var a = Model.About;
     var dev = Env.IsDevelopment();   // hints for empty project details show only while developing

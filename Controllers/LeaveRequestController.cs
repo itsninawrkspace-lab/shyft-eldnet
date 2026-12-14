@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Employee_Leave_and_Overtime_Management_System.Controllers
 {
-    // Status names. LeaveRequest.Status holds at most 20 characters,
-    // so "Pending" means "waiting for the Department Head".
+    // Status names (the RequestStatuses table; requests store only the StatusId).
+    // "Pending" means "waiting for the Department Head".
     public static class LeaveStatus
     {
         public const string PendingHead = "Pending";
@@ -56,7 +56,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     r.StartDate,
                     r.EndDate,
                     r.Reason,
-                    r.Status,
+                    r.StatusId,
                     r.DateFiled
                 })
                 .ToListAsync();
@@ -69,7 +69,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 EndDate = r.EndDate,
                 Days = DaysBetween(r.StartDate, r.EndDate),
                 Reason = r.Reason,
-                Status = r.Status,
+                Status = StatusIds.NameOf(r.StatusId),
                 DateFiled = r.DateFiled
             }).ToList();
 
@@ -212,10 +212,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var clash = await _db.LeaveRequests
                     .Where(r => r.EmployeeId == employee.Id
                         && r.Id != editingId
-                        && (r.Status == LeaveStatus.PendingHead
-                            || r.Status == LeaveStatus.PendingHR
-                            || r.Status == LeaveStatus.Returned
-                            || r.Status == LeaveStatus.Approved)
+                        && (r.StatusId == StatusIds.PendingHead
+                            || r.StatusId == StatusIds.PendingHR
+                            || r.StatusId == StatusIds.Returned
+                            || r.StatusId == StatusIds.Approved)
                         && r.StartDate <= end
                         && r.EndDate >= start)
                     .Select(r => new { r.Id, r.StartDate, r.EndDate })
@@ -237,7 +237,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var held = await PendingDaysAsync(employee.Id, leaveType.Id);
                 if (editing != null && editing.LeaveTypeId == leaveType.Id)
                     held -= DaysBetween(editing.StartDate, editing.EndDate);
-                var available = balance.TotalDays - balance.UsedDays - held;
+                var available = balance.RemainingDays - held;
                 var requested = DaysBetween(start, end);
 
                 if (requested > available)
@@ -404,27 +404,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             return (LeaveStatus.PendingHead, string.Empty, $"{head.FirstName} {head.LastName}");
         }
 
-        // Every employee gets a balance row per leave type, starting at the
-        // type's default yearly credits, the first time they need one.
+        // Every employee gets this year's credits (LeaveCredits) and remaining
+        // days (LeaveBalances) per leave type, starting at the type's default
+        // yearly credits, the first time they need them.
         private async Task<LeaveBalance> GetOrCreateBalanceAsync(int employeeId, LeaveType type)
         {
-            var balance = await _db.LeaveBalances
-                .FirstOrDefaultAsync(b => b.EmployeeId == employeeId && b.LeaveTypeId == type.Id);
+            var credit = await new Services.LeaveLedger(_db).GetOrCreateAsync(employeeId, type);
 
-            if (balance == null)
-            {
-                balance = new LeaveBalance
-                {
-                    EmployeeId = employeeId,
-                    LeaveTypeId = type.Id,
-                    TotalDays = type.DefaultDays,
-                    UsedDays = 0
-                };
-                _db.LeaveBalances.Add(balance);
+            if (credit.Id == 0 || credit.Balance!.Id == 0)
                 await _db.SaveChangesAsync();
-            }
 
-            return balance;
+            return credit.Balance!;
         }
 
         private async Task<int> PendingDaysAsync(int employeeId, int leaveTypeId)
@@ -432,9 +422,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var open = await _db.LeaveRequests
                 .Where(r => r.EmployeeId == employeeId
                     && r.LeaveTypeId == leaveTypeId
-                    && (r.Status == LeaveStatus.PendingHead
-                        || r.Status == LeaveStatus.PendingHR
-                        || r.Status == LeaveStatus.Returned))
+                    && (r.StatusId == StatusIds.PendingHead
+                        || r.StatusId == StatusIds.PendingHR
+                        || r.StatusId == StatusIds.Returned))
                 .Select(r => new { r.StartDate, r.EndDate })
                 .ToListAsync();
 
@@ -454,7 +444,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 {
                     Id = type.Id,
                     Name = type.LeaveName,
-                    DaysLeft = balance.TotalDays - balance.UsedDays - held
+                    DaysLeft = balance.RemainingDays - held
                 });
             }
 

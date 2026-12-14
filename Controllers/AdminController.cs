@@ -446,10 +446,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 $"Created {RoleText(form.Role)} account for {FullName(user)} ({employeeNumber})");
 
             // Reminds them to change it (My Profile → Change Password) until they do.
-            _dbContext.SystemSettings.Add(new SystemSetting
+            _dbContext.UserPreferences.Add(new UserPreference
             {
-                SettingKey = "default-pw:" + user.Id,
-                SettingValue = "1"
+                UserId = user.Id,
+                Name = UserPreference.DefaultPassword,
+                Value = "1"
             });
 
             try

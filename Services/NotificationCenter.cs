@@ -13,7 +13,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
     // There is no Notifications table: each notification is built from data
     // that already exists (Activity Log entries and request statuses), so no
     // new migration is needed. The time a user last opened the Notifications
-    // page is kept in SystemSettings ("notif-read:<user id>"), which is how
+    // page is kept in UserPreferences (Name "NotificationsReadAt"), which is how
     // "new" / unread is worked out.
     //
     // Created with `new NotificationCenter(db, userManager)`, so nothing has
@@ -200,11 +200,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
         public async Task<DateTime?> LastRead(string userId)
         {
-            var key = "notif-read:" + userId;
-
-            var value = await _db.SystemSettings
-                .Where(s => s.SettingKey == key)
-                .Select(s => s.SettingValue)
+            var value = await _db.UserPreferences
+                .Where(p => p.UserId == userId && p.Name == UserPreference.NotificationsReadAt)
+                .Select(p => p.Value)
                 .FirstOrDefaultAsync();
 
             return DateTime.TryParse(value, null,
@@ -215,16 +213,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
         public async Task MarkAllRead(string userId)
         {
-            var key = "notif-read:" + userId;
-            var setting = await _db.SystemSettings.FirstOrDefaultAsync(s => s.SettingKey == key);
+            var pref = await _db.UserPreferences.FirstOrDefaultAsync(p =>
+                p.UserId == userId && p.Name == UserPreference.NotificationsReadAt);
 
-            if (setting == null)
+            if (pref == null)
             {
-                setting = new SystemSetting { SettingKey = key };
-                _db.SystemSettings.Add(setting);
+                pref = new UserPreference { UserId = userId, Name = UserPreference.NotificationsReadAt };
+                _db.UserPreferences.Add(pref);
             }
 
-            setting.SettingValue = DateTime.Now.ToString("o");
+            pref.Value = DateTime.Now.ToString("o");
             await _db.SaveChangesAsync();
         }
     }

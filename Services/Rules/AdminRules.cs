@@ -23,7 +23,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Services.Rules
 
         /// <summary>Default yearly credits for a leave type: 1 to 365 days.</summary>
         public static string? CheckDefaultDays(decimal? days) =>
-            days is null or < 1 or > 365 ? "Default yearly credits must be between 1 and 365 days." : null;
+            days is null or < 1 or > 365 ? "Default yearly credits must be between 1 and 365 days."
+            : days % 1 != 0 ? "Default yearly credits must be a whole number of days."
+            : null;
 
         /// <summary>
         /// When HR changes a leave type's default, an employee still on the old
@@ -63,6 +65,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services.Rules
         public static string? CheckCredits(string typeName, decimal total, decimal used)
         {
             if (total < used || total > 365) return $"{typeName} must be between {used:0.#} (already used) and 365.";
+            if (total % 1 != 0) return $"{typeName} must be a whole number of days.";
             return null;
         }
     }

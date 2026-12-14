@@ -52,6 +52,11 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<EmploymentLeaveAndOvertimeManagementDbContext>()
 .AddDefaultTokenProviders();
 
+// Sign-in identity without the claims tables (Shyft doesn't have them).
+builder.Services.AddScoped<
+    IUserClaimsPrincipalFactory<ApplicationUser>,
+    Employee_Leave_and_Overtime_Management_System.Services.ShyftClaimsPrincipalFactory>();
+
 var app = builder.Build();
 
 // INITIALIZE SYSTEM ROLES AND FIRST ADMINISTRATOR (skipped in preview mode)
@@ -99,15 +104,21 @@ using (var scope = app.Services.CreateScope())
         }
     }
 
-    // ADD THE DEFAULT LEAVE TYPES IF THE TABLE IS EMPTY
-    if (!await dbContext.LeaveTypes.AnyAsync())
+    // ADD THE DEFAULT LEAVE TYPES THAT ARE MISSING
+    var defaultLeaveTypes = new[]
     {
-        dbContext.LeaveTypes.AddRange(
-            new LeaveType { LeaveName = "Vacation Leave", Description = "Planned time off.", DefaultDays = 15 },
-            new LeaveType { LeaveName = "Sick Leave", Description = "Illness or medical appointments.", DefaultDays = 15 },
-            new LeaveType { LeaveName = "Emergency Leave", Description = "Urgent personal or family matters.", DefaultDays = 3 });
-        await dbContext.SaveChangesAsync();
+        new LeaveType { LeaveName = "Vacation Leave", Description = "Planned time off.", DefaultDays = 15 },
+        new LeaveType { LeaveName = "Sick Leave", Description = "Illness or medical appointments.", DefaultDays = 15 },
+        new LeaveType { LeaveName = "Emergency Leave", Description = "Urgent personal or family matters.", DefaultDays = 3 },
+        new LeaveType { LeaveName = "Maternity Leave", Description = "Childbirth or pregnancy (RA 11210: 105 days).", DefaultDays = 105 }
+    };
+
+    foreach (var type in defaultLeaveTypes)
+    {
+        if (!await dbContext.LeaveTypes.AnyAsync(t => t.LeaveName == type.LeaveName))
+            dbContext.LeaveTypes.Add(type);
     }
+    await dbContext.SaveChangesAsync();
 
     // FIND THE INITIAL ADMINISTRATOR
     var adminEmail = "ma.ninachristinebentor06@gmail.com";

@@ -318,6 +318,7 @@ a:hover { color: var(--charcoal); }
     display: flex; flex-direction: column; gap: 22px;
 }
 .login-card h1 { font-size: 32px; letter-spacing: -0.01em; margin-bottom: 6px; }
+.login-about { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
 .login-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 

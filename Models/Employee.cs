@@ -39,8 +39,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         // Navigation property
         public Department? Department { get; set; }
 
-        public ICollection<LeaveBalance> LeaveBalances { get; set; }
-            = new List<LeaveBalance>();
+        public ICollection<LeaveCredit> LeaveCredits { get; set; }
+            = new List<LeaveCredit>();
 
         public ICollection<LeaveRequest> LeaveRequests { get; set; }
             = new List<LeaveRequest>();

@@ -137,9 +137,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var today = DateTime.Today;
             var types = await _db.LeaveTypes.OrderBy(t => t.LeaveName).ToListAsync();
             var ids = team.Select(e => e.Id).ToList();
-            var balances = await _db.LeaveBalances.Where(b => ids.Contains(b.EmployeeId)).ToListAsync();
+            var credits = await new LeaveLedger(_db).CreditsAsync(ids);
             var onLeave = await _db.LeaveRequests
-                .Where(r => ids.Contains(r.EmployeeId) && r.Status == LeaveStatus.Approved &&
+                .Where(r => ids.Contains(r.EmployeeId) && r.StatusId == StatusIds.Approved &&
                             r.StartDate.Date <= today && r.EndDate.Date >= today)
                 .Select(r => r.EmployeeId)
                 .ToListAsync();
@@ -155,11 +155,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Position = e.Position ?? "",
                     IsYou = e.Id == me.Id,
                     OnLeaveToday = onLeave.Contains(e.Id),
-                    DaysLeft = types.Select(t =>
-                    {
-                        var b = balances.FirstOrDefault(x => x.EmployeeId == e.Id && x.LeaveTypeId == t.Id);
-                        return (b?.TotalDays ?? t.DefaultDays) - (b?.UsedDays ?? 0);
-                    }).ToList()
+                    DaysLeft = types.Select(t => (decimal)LeaveLedger.Of(credits, e.Id, t).Remaining).ToList()
                 }).ToList()
             };
 

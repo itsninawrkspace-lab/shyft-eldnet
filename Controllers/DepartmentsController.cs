@@ -62,13 +62,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             }
 
             Tally(await _context.LeaveRequests
-                .Where(r => r.Status == "Pending" && r.Employee != null)
+                .Where(r => r.StatusId == StatusIds.PendingHead && r.Employee != null)
                 .Select(r => r.Employee!.DepartmentId).ToListAsync());
             Tally(await _context.OvertimeRequests
-                .Where(r => r.Status == "Pending" && r.Employee != null)
+                .Where(r => r.StatusId == StatusIds.PendingHead && r.Employee != null)
                 .Select(r => r.Employee!.DepartmentId).ToListAsync());
             Tally(await _context.UnderTimeRequest
-                .Where(r => r.Status == "Pending" && r.Employee != null)
+                .Where(r => r.StatusId == StatusIds.PendingHead && r.Employee != null)
                 .Select(r => r.Employee!.DepartmentId).ToListAsync());
 
             // Each account's role, looked up once.

@@ -86,7 +86,7 @@
             </div>
             <div class="field">
                 <label for="elt-days-@t.Id">Default yearly credits (days)</label>
-                <input id="elt-days-@t.Id" name="days" type="number" min="1" max="365" step="0.5" value="@t.DefaultDays.ToString("0.#")" required />
+                <input id="elt-days-@t.Id" name="days" type="number" min="1" max="365" step="1" value="@t.DefaultDays.ToString("0")" required />
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>

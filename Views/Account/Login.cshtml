@@ -6,6 +6,7 @@
     var preview = ViewData["Preview"] is true;
     var action = preview ? "/Preview/Login" : Url.Action("Login", "Account");
     var registerUrl = preview ? "/Preview/Register" : Url.Action("Register", "Account");
+    var aboutUrl = preview ? "/Preview/About" : "/Me/About";
     var success = TempData["SuccessMessage"] as string;
     var error = TempData["ErrorMessage"] as string;}
 
@@ -50,8 +51,10 @@
         No account yet? <a href="@registerUrl" class="link">Create an account</a>.
         Your System Administrator approves it before you can log in.
     </p>
-    @if (preview)
-    {
-        <p class="muted small center">Need help? <a href="/Me/About#contact" class="link">About &amp; Contact</a></p>
-    }
+
+    @* About & Contact sits outside the system, so anyone can open it before logging in. *@
+    <div class="login-about">
+        <a href="@aboutUrl" class="btn btn-outline btn-block">About Shyft</a>
+        <a href="@(aboutUrl)#contact" class="btn btn-outline btn-block">Contact Us</a>
+    </div>
 </form>

@@ -1,4 +1,4 @@
-@model Employee_Leave_and_Overtime_Management_System.ViewModel.AccountsPageModel
+﻿@model Employee_Leave_and_Overtime_Management_System.ViewModel.AccountsPageModel
 @{
     Layout = "_ShyftLayout";
     ViewData["Title"] = "User Accounts";
@@ -26,97 +26,68 @@
 <section class="card panel">
     <div class="panel-toolbar">
         <partial name="~/Views/Shared/Shyft/_Tabs.cshtml" model="Model.Tabs" />
-        @if (Model.Tab != "Registrations")
-        {
-            <form class="search" method="get" action="@Model.ListUrl" role="search">
-                <input type="hidden" name="tab" value="@Model.Tab" />
-                @ShyftIcons.Get("search")
-                <input name="q" value="@Model.Query" placeholder="Search name, Employee ID or email" aria-label="Search accounts" />
-            </form>
-        }
+        <form class="search" method="get" action="@Model.ListUrl" role="search">
+            <input type="hidden" name="tab" value="@Model.Tab" />
+            @ShyftIcons.Get("search")
+            <input name="q" value="@Model.Query" placeholder="Search name, Employee ID or email" aria-label="Search accounts" />
+        </form>
     </div>
 
-    @if (Model.Tab == "Registrations")
-    {
-        <ul class="list">
-            @if (!Model.Registrations.Any())
-            {
-                <li class="empty">No account requests are waiting.</li>
-            }
-            @foreach (var r in Model.Registrations)
-            {
-                <li class="list-row list-row-center list-row-wrap">
-                    <div class="avatar avatar-soft" aria-hidden="true">@string.Concat(r.Name.Split(' ').Take(2).Select(p => p[0]))</div>
-                    <div class="list-row-main"><span class="strong">@r.Name</span><span class="muted small">@r.Email · requested @r.Ago.ToLower()</span></div>
-                    <div class="actions">
-                        <button type="button" class="btn btn-primary btn-sm" data-open="approve-@r.Key">Approve</button>
-                        <form method="post" action="@Model.BaseUrl/DeclineRegistration/@r.Key?back=@Uri.EscapeDataString(back)">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-plain btn-sm btn-danger-text">Decline</button>
-                        </form>
-                    </div>
-                </li>
-            }
-        </ul>
-    }
-    else
-    {
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Account</th>
+                    <th scope="col">Employee ID</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Accounts.Any())
+                {
+                    <tr><td colspan="6" class="muted">No accounts match@(string.IsNullOrEmpty(Model.Query) ? "." : $" “{Model.Query}”.")</td></tr>
+                }
+                @foreach (var a in Model.Accounts)
+                {
                     <tr>
-                        <th scope="col">Account</th>
-                        <th scope="col">Employee ID</th>
-                        <th scope="col">Role</th>
-                        <th scope="col">Department</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.Accounts.Any())
-                    {
-                        <tr><td colspan="6" class="muted">No accounts match@(string.IsNullOrEmpty(Model.Query) ? "." : $" “{Model.Query}”.")</td></tr>
-                    }
-                    @foreach (var a in Model.Accounts)
-                    {
-                        <tr>
-                            <td>
-                                <div class="person-cell">
-                                    <div class="avatar avatar-soft" aria-hidden="true">@a.Initials</div>
-                                    <div><span class="strong block">@a.Name@(a.IsMe ? " (you)" : "")</span><span class="muted xsmall">@a.Email</span></div>
+                        <td>
+                            <div class="person-cell">
+                                <div class="avatar avatar-soft" aria-hidden="true">@a.Initials</div>
+                                <div><span class="strong block">@a.Name@(a.IsMe ? " (you)" : "")</span><span class="muted xsmall">@a.Email</span></div>
+                            </div>
+                        </td>
+                        <td>@a.EmployeeId</td>
+                        <td>@a.RoleLabel<span class="muted xsmall block">@a.Position</span></td>
+                        <td>@a.Department</td>
+                        <td><span class="badge @(a.Active ? "badge-approved" : "badge-neutral")">@(a.Active ? "Active" : "Inactive")</span></td>
+                        <td>
+                            @if (a.IsMe)
+                            {
+                                <div class="actions">
+                                    <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
+                                    <span class="muted xsmall">Your account</span>
                                 </div>
-                            </td>
-                            <td>@a.EmployeeId</td>
-                            <td>@a.RoleLabel<span class="muted xsmall block">@a.Position</span></td>
-                            <td>@a.Department</td>
-                            <td><span class="badge @(a.Active ? "badge-approved" : "badge-neutral")">@(a.Active ? "Active" : "Inactive")</span></td>
-                            <td>
-                                @if (a.IsMe)
-                                {
-                                    <div class="actions">
-                                        <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
-                                        <span class="muted xsmall">Your account</span>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="actions">
-                                        <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
-                                        <button type="button" class="btn btn-outline-plain btn-sm" data-open="role-@a.Id">Change Role</button>
-                                        <form method="post" action="@Model.BaseUrl/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)">
-                                            @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-outline-plain btn-sm @(a.Active ? "btn-danger-text" : "")">@(a.Active ? "Deactivate" : "Activate")</button>
-                                        </form>
-                                    </div>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
+                            }
+                            else
+                            {
+                                <div class="actions">
+                                    <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
+                                    <button type="button" class="btn btn-outline-plain btn-sm" data-open="role-@a.Id">Change Role</button>
+                                    <form method="post" action="@Model.BaseUrl/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-plain btn-sm @(a.Active ? "btn-danger-text" : "")">@(a.Active ? "Deactivate" : "Activate")</button>
+                                    </form>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </section>
 
 @* ---------- Create Account ---------- *@
@@ -198,51 +169,6 @@
     </form>
 </div>
 
-@* ---------- Approve a sign-up (one per request) ---------- *@
-@foreach (var r in Model.Registrations)
-{
-    <div class="modal-backdrop" id="approve-@r.Key" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="ap-@r.Key" method="post" action="@Model.BaseUrl/ApproveRegistration/@r.Key?back=@Uri.EscapeDataString(back)" novalidate>
-            @Html.AntiForgeryToken()
-            <div class="modal-head">
-                <div>
-                    <h2 id="ap-@r.Key">Approve @r.Name</h2>
-                    <p class="muted small">@r.Email · They get an Employee ID and can log in right away.</p>
-                </div>
-                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
-            </div>
-            <div class="field">
-                <label for="ap-role-@r.Key">Role</label>
-                <select id="ap-role-@r.Key" name="role" data-role-select>
-                    @foreach (var (value, label) in roles)
-                    {
-                        <option value="@value">@label</option>
-                    }
-                </select>
-            </div>
-            <div class="field" data-dept-field>
-                <label for="ap-dept-@r.Key">Department</label>
-                <select id="ap-dept-@r.Key" name="deptId" required>
-                    <option value="">Choose a department</option>
-                    @foreach (var d in Model.Departments)
-                    {
-                        <option value="@d.Value">@d.Text</option>
-                    }
-                </select>
-            </div>
-            <div class="field">
-                <label for="ap-pos-@r.Key">Position</label>
-                <input id="ap-pos-@r.Key" name="position" placeholder="e.g. Accountant" required />
-            </div>
-            <div class="modal-actions">
-                <button type="button" class="btn btn-outline-plain" data-close>Cancel</button>
-                <button type="submit" class="btn btn-primary">Approve Account</button>
-            </div>
-        </form>
-    </div>
-}
-
-@* ---------- Edit details (one per account) ---------- *@
 @foreach (var a in Model.Accounts)
 {
     <div class="modal-backdrop" id="edit-@a.Id" data-backdrop hidden>

@@ -228,15 +228,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 })
                 .ToListAsync();
 
-            // Sign-ups waiting for approval are shown on their own tab.
-            var pending = users
-                .Where(u => u.AccountStatus == "Pending")
-                .ToList();
-
             var accounts = new List<AccountRowModel>();
             var renamed = new List<string>();
 
-            foreach (var user in users.Where(u => u.AccountStatus != "Pending"))
+            // Every account is listed: the System Administrator creates them all,
+            // so nothing waits in a "pending" list.
+            foreach (var user in users)
             {
                 var dbRoles = await _userManager.GetRolesAsync(user);
                 var role = ToShellRole(dbRoles);
@@ -295,9 +292,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 ("Inactive", a => !a.Active)
             };
 
-            tab = tab == "Registrations" || groups.Any(g => g.Label == tab)
-                ? tab!
-                : "All";
+            tab = groups.Any(g => g.Label == tab) ? tab! : "All";
 
             string TabUrl(string t) => "/Admin/UserAccounts?tab=" + t +
                 (query.Length > 0 ? "&q=" + Uri.EscapeDataString(query) : "");
@@ -315,27 +310,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Label = g.Label,
                     Selected = g.Label == tab,
                     Url = TabUrl(g.Label)
-                }).ToList(),
-                Registrations = pending.Select(u => new RegistrationRowModel
-                {
-                    UserId = u.Id,
-                    Name = FullName(u),
-                    Email = u.Email ?? "",
-                    Ago = "Recently"
                 }).ToList()
             };
-
-            // Self sign-up is off; the tab only shows if old sign-ups are still waiting.
-            if (pending.Count > 0)
-            {
-                model.Tabs.Add(new TabModel
-                {
-                    Label = "Registrations",
-                    Count = pending.Count,
-                    Selected = tab == "Registrations",
-                    Url = TabUrl("Registrations")
-                });
-            }
 
             var filter = groups.FirstOrDefault(g => g.Label == tab).Filter
                 ?? (_ => false);
@@ -547,6 +523,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             }
 
             user.IsActive = active;
+
+            // An old "Pending" sign-up becomes a normal account once activated.
+            if (active && user.AccountStatusId == AccountStatusIds.Pending)
+                user.AccountStatusId = AccountStatusIds.Approved;
             await _userManager.UpdateAsync(user);
 
             await AddLog(active ? "Account Activated" : "Account Deactivated",
@@ -723,123 +703,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             await _dbContext.SaveChangesAsync();
 
             return BackWith($"Details saved for {FullName(user)}.", true, back);
-        }
-
-        // =====================================================
-        // SIGN-UPS (from the Create account page)
-        // GET  /Admin/PendingRegistrations     -> Registrations tab
-        // POST /Admin/ApproveRegistration/{id}
-        // POST /Admin/DeclineRegistration/{id}
-        // =====================================================
-
-        [HttpGet]
-        public IActionResult PendingRegistrations()
-        {
-            return Redirect("/Admin/UserAccounts?tab=Registrations");
-        }
-
-        [HttpGet]
-        public IActionResult Approve(string id)
-        {
-            return Redirect("/Admin/UserAccounts?tab=Registrations");
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ApproveRegistration(
-            string id, string role, string? deptId, string? position, string? back)
-        {
-            back ??= "/Admin/UserAccounts?tab=Registrations";
-
-            var user = await _userManager.FindByIdAsync(id);
-
-            if (user == null || user.AccountStatus != "Pending")
-                return BackWith("That account request no longer exists.", false, back);
-
-            var department = await FindDepartment(deptId);
-            var ruleError = AdminRules.CheckRoleAndDept(role, department != null);
-
-            if (ruleError != null)
-                return BackWith(ruleError, false, back);
-
-            if (role != RoleAdmin && string.IsNullOrWhiteSpace(position))
-                return BackWith("Enter the position.", false, back);
-
-            var employeeNumber = await GenerateEmployeeNumber(role);
-
-            if (employeeNumber == null)
-                return BackWith("Unable to give an Employee ID. Please try again.", false, back);
-
-            user.EmployeeNumber = employeeNumber;
-            user.IsActive = true;
-            user.AccountStatus = "Approved";
-
-            var updated = await _userManager.UpdateAsync(user);
-
-            if (!updated.Succeeded)
-                return BackWith(string.Join(" ", updated.Errors.Select(e => e.Description)), false, back);
-
-            var oldRoles = await _userManager.GetRolesAsync(user);
-
-            if (oldRoles.Count > 0)
-                await _userManager.RemoveFromRolesAsync(user, oldRoles);
-
-            var added = await _userManager.AddToRoleAsync(user, role);
-
-            if (!added.Succeeded)
-            {
-                user.IsActive = false;
-                user.AccountStatus = "Pending";
-                user.EmployeeNumber = null;
-                await _userManager.UpdateAsync(user);
-
-                return BackWith(string.Join(" ", added.Errors.Select(e => e.Description)), false, back);
-            }
-
-            if (department != null && role != RoleAdmin)
-            {
-                _dbContext.Employees.Add(new Employee
-                {
-                    ApplicationUserId = user.Id,
-                    FirstName = user.FirstName,
-                    LastName = user.LastName,
-                    Email = user.Email ?? "",
-                    Position = (position ?? "").Trim(),
-                    HireDate = DateTime.Today,
-                    DepartmentId = department.Id
-                });
-            }
-
-            await AddLog("Registration Approved",
-                $"Approved {FullName(user)}'s account request as {RoleText(role)} ({employeeNumber})");
-            await _dbContext.SaveChangesAsync();
-
-            return BackWith($"{FullName(user)} approved. Employee ID: {employeeNumber}.", true, back);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeclineRegistration(string id, string? back)
-        {
-            back ??= "/Admin/UserAccounts?tab=Registrations";
-
-            var user = await _userManager.FindByIdAsync(id);
-
-            if (user == null || user.AccountStatus != "Pending")
-                return BackWith("That account request no longer exists.", false, back);
-
-            var name = FullName(user);
-
-            // Removed (not kept as rejected) so the person can sign up again later.
-            var deleted = await _userManager.DeleteAsync(user);
-
-            if (!deleted.Succeeded)
-                return BackWith(string.Join(" ", deleted.Errors.Select(e => e.Description)), false, back);
-
-            await AddLog("Registration Declined", $"Declined {name}'s account request");
-            await _dbContext.SaveChangesAsync();
-
-            return BackWith($"{name}'s account request was declined.", true, back);
         }
 
         // =====================================================

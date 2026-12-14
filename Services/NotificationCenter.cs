@@ -145,33 +145,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
             if (role == "Admin")
             {
-                // Sign-ups that still need a decision.
-                var pending = await _userManager.Users
-                    .Where(u => u.AccountStatusId == AccountStatusIds.Pending)
-                    .ToListAsync();
-
-                var signUps = await _db.ActivityLogs
-                    .Where(l => l.Action == "New Account Registration" && l.CreatedAt >= since)
-                    .ToListAsync();
-
-                foreach (var u in pending)
-                {
-                    var log = signUps.FirstOrDefault(l => l.PerformedBy == u.Email);
-
-                    items.Add(new Item(log?.CreatedAt ?? since,
-                        $"{u.FirstName} {u.LastName} signed up and is waiting for your approval.")
-                    {
-                        Badge = "Sign-up",
-                        Facts = new()
-                        {
-                            new("Name", $"{u.FirstName} {u.LastName}".Trim()),
-                            new("Email", u.Email ?? "—"),
-                            new("Signed up", (log?.CreatedAt ?? since).ToString("MMMM d, yyyy"))
-                        },
-                        Link = "/Admin/PendingRegistrations",
-                        LinkText = "Review sign-ups"
-                    });
-                }
+                // (No sign-ups to approve: the System Administrator creates every account.)
 
                 // Departments that still need a head.
                 var added = await _db.ActivityLogs

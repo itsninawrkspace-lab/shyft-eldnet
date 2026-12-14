@@ -298,16 +298,16 @@ a:hover { color: var(--charcoal); }
 }
 .login-eyebrow { font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #BDB8B2; }
 
-/* About / Contact links at the top of the brand panel (outside the system). */
+/* About & Contact: one button at the top of the brand panel (outside the system). */
 .login-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-.login-nav { display: flex; gap: 28px; }
-.login-nav a {
-    color: var(--white); font-size: 17px; font-weight: 600; text-decoration: none;
-    padding-bottom: 4px; border-bottom: 3px solid rgba(255,255,255,0.85);
-    transition: color .15s, border-color .15s;
+.login-brand .login-pill {
+    display: inline-flex; align-items: center; height: 42px; padding: 0 20px;
+    border: 1.5px solid rgba(255,255,255,0.7); border-radius: 999px;
+    color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none;
+    background: rgba(255,255,255,0.04); transition: background .15s, color .15s, border-color .15s;
 }
-.login-nav a:hover { color: var(--yellow); border-color: var(--yellow); }
-.login-nav a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; border-radius: 2px; }
+.login-brand .login-pill:hover { background: var(--yellow); border-color: var(--yellow); color: #1D1D1F; }
+.login-brand .login-pill:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
 .login-hero { display: flex; flex-direction: column; gap: 28px; }
 .login-brand > * { position: relative; z-index: 1; }
 .login-mark { width: 220px; max-width: 60%; height: auto; }
@@ -315,20 +315,32 @@ a:hover { color: var(--charcoal); }
 .login-wordmark { font-family: var(--font-heading); font-weight: 700; font-size: 88px; line-height: 0.95; letter-spacing: -0.03em; }
 .login-wordmark span { color: var(--yellow); }
 .login-tagline { margin-top: 10px; font-size: 30px; color: #F3EEE9; }
-.login-points { display: flex; flex-wrap: wrap; gap: 10px 24px; color: #D9D4CF; }
-.login-points li { display: inline-flex; align-items: center; gap: 8px; }
+.login-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; color: #D9D4CF; }
+.login-points li {
+    display: grid; grid-template-columns: 8px 1fr; column-gap: 10px; row-gap: 4px; align-items: center;
+    padding: 16px 18px; border: 1px solid rgba(255,255,255,0.10); border-radius: 14px;
+    background: rgba(0,0,0,0.45); backdrop-filter: blur(2px);
+}
+.login-points li strong { color: #FFFFFF; font-size: 15px; }
+.login-points li span:not(.point) { grid-column: 2; font-size: 13px; color: #BDB8B2; line-height: 1.4; }
 .point { width: 8px; height: 8px; border-radius: 50%; }
 .point-orange { background: var(--orange); }
 .point-yellow { background: var(--yellow); }
 .point-white { background: var(--white); }
 
-.login-form-side { flex: 1 1 440px; min-width: 0; padding: 48px 32px; display: flex; align-items: center; justify-content: center; }
+.login-form-side { flex: 1 1 440px; min-width: 0; padding: 48px 48px 28px; display: flex; flex-direction: column; align-items: center; }
+.login-form-main { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; }
 .login-card {
-    width: 100%; max-width: 420px; background: var(--white);
-    border: 1px solid var(--border); border-radius: 16px; padding: 40px 36px;
-    display: flex; flex-direction: column; gap: 22px;
+    width: 100%; max-width: 480px; background: var(--white);
+    border: 1px solid var(--border); border-radius: 20px; padding: 48px 44px;
+    display: flex; flex-direction: column; gap: 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.35);
 }
-.login-card h1 { font-size: 32px; letter-spacing: -0.01em; margin-bottom: 6px; }
+.login-card h1 { font-size: 36px; letter-spacing: -0.01em; margin-bottom: 6px; }
+.login-card .field input { height: 52px; font-size: 16px; }
+.login-card .btn-lg { height: 54px; font-size: 17px; }
+.login-footer { margin: 24px 0 0; font-size: 13px; color: var(--text-muted); text-align: center; }
+@media (max-width: 1100px) { .login-points { grid-template-columns: 1fr; } }
 .login-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 

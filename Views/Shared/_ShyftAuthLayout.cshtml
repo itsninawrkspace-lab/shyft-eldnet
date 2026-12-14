@@ -18,10 +18,7 @@
         <section class="login-brand" aria-label="About shyft.">
             <header class="login-top">
                 <span class="login-eyebrow">Employee Leave &amp; Overtime System</span>
-                <nav class="login-nav" aria-label="About shyft.">
-                    <a href="@aboutUrl">About</a>
-                    <a href="@(aboutUrl)#contact">Contact</a>
-                </nav>
+                <a class="login-pill" href="@aboutUrl">About &amp; Contact</a>
             </header>
             <div class="login-hero">
                 <img src="~/images/shyft-mark-dark.png" alt="" class="login-mark" />
@@ -31,13 +28,28 @@
                 </div>
             </div>
             <ul class="login-points">
-                <li><span class="point point-orange" aria-hidden="true"></span>File leave in under a minute</li>
-                <li><span class="point point-yellow" aria-hidden="true"></span>Track every request live</li>
-                <li><span class="point point-white" aria-hidden="true"></span>No more paper forms</li>
+                <li>
+                    <span class="point point-orange" aria-hidden="true"></span>
+                    <strong>File leave in under a minute</strong>
+                    <span>Leave, overtime and undertime in one form.</span>
+                </li>
+                <li>
+                    <span class="point point-yellow" aria-hidden="true"></span>
+                    <strong>Track every request live</strong>
+                    <span>See where it is: Dept Head, HR or approved.</span>
+                </li>
+                <li>
+                    <span class="point point-white" aria-hidden="true"></span>
+                    <strong>No more paper forms</strong>
+                    <span>Balances, holidays and history in one place.</span>
+                </li>
             </ul>
         </section>
         <section class="login-form-side">
-            @RenderBody()
+            <div class="login-form-main">
+                @RenderBody()
+            </div>
+            <p class="login-footer">© @DateTime.Today.Year shyft. · Employee Leave &amp; Overtime System</p>
         </section>
     </div>
 

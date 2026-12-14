@@ -35,6 +35,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         [Range(1, 365)]
         public int? DocumentAfterDays { get; set; }
 
+        // What that document is: "Medical certificate" (Sick, Maternity),
+        // "Child's birth certificate" (Paternity).
+        [StringLength(60)]
+        public string? DocumentName { get; set; }
+
         // Navigation properties
         public ICollection<LeaveRequest> LeaveRequests { get; set; }
             = new List<LeaveRequest>();

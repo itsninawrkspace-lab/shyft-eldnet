@@ -284,7 +284,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                         items.Add(item);
                     }
 
-                    // HR: medical certificates employees sent through email.
+                    // HR: medical / birth certificates employees sent through email.
                     if (role == "HR")
                     {
                         var emailed = await _db.LeaveDocuments
@@ -303,11 +303,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                 : $"{l.StartDate:MMM d} – {l.EndDate:MMM d, yyyy}";
 
                             items.Add(new Item(d.SubmittedAt,
-                                $"{who} sent a medical certificate through email for their {type} ({dates}).")
+                                $"{who} sent a {d.DocumentType.ToLowerInvariant()} through email for their {type} ({dates}).")
                             {
                                 Badge = d.ReceivedAt == null ? "Check email" : "Received",
                                 Details = d.ReceivedAt == null
-                                    ? "Check the HR email for the medical certificate, then mark it as received on the request. The leave can't be approved until then."
+                                    ? $"Check the HR email for the {d.DocumentType.ToLowerInvariant()}, then mark it as received on the request. The leave can't be approved until then."
                                     : $"Marked as received on {d.ReceivedAt:MMM d, yyyy}.",
                                 Link = $"/Requests/Details/{l.Id}?kind=Leave",
                                 LinkText = d.ReceivedAt == null ? "Open the request" : "View request details"

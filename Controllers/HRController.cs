@@ -324,7 +324,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     UsedByAll = used.FirstOrDefault(u => u.Key == t.Id)?.Used ?? 0,
                     RequestCount = filed.FirstOrDefault(f => f.Key == t.Id)?.Count ?? 0,
                     WhoFor = LeaveRules.WhoFor(t) +
-                             (t.DocumentAfterDays is int doc ? $" · document needed from {doc} day{(doc == 1 ? "" : "s")}" : "")
+                             (t.DocumentAfterDays is int doc
+                                 ? $" · {(t.DocumentName ?? "document").ToLowerInvariant()} " + (doc == 1 ? "always" : $"from {doc} days")
+                                 : "")
                 }).ToList()
             };
         }

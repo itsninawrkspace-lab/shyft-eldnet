@@ -52,7 +52,7 @@
             <option value="">Select a leave type</option>
             @foreach (var type in Model.LeaveTypes)
             {
-                <option value="@type.Id" data-doc-days="@type.DocumentAfterDays">
+                <option value="@type.Id" data-doc-days="@type.DocumentAfterDays" data-doc-name="@type.DocumentName">
                     @type.Name (@type.DaysLeft.ToString("0.#") days left)
                 </option>
             }
@@ -82,7 +82,7 @@
     @* Medical certificate: shown when the leave type needs one for this many days
        (Sick Leave 3+ working days, Maternity Leave always). No upload: hand the paper to HR. *@
     <fieldset class="form-section doc-section" id="doc-section" hidden>
-        <legend>Medical certificate</legend>
+        <legend id="doc-title">Medical certificate</legend>
         <p class="muted small" id="doc-why">This leave needs a medical certificate. HR marks it received before approving.</p>
         <span class="field-label" id="doc-via-label">How are you giving it to HR?</span>
         <div class="choice-list" role="radiogroup" aria-labelledby="doc-via-label">
@@ -143,9 +143,12 @@
                 const show = hasDocErrors || (need > 0 && days >= need);
                 docSection.hidden = !show;
                 if (need > 0) {
+                    const docName = opt.dataset.docName || 'Medical certificate';
+                    const doc = docName.charAt(0).toLowerCase() + docName.slice(1);
+                    document.getElementById('doc-title').textContent = docName;
                     docWhy.textContent = (need === 1
-                        ? opt.textContent.split('(')[0].trim() + ' always needs a medical certificate.'
-                        : opt.textContent.split('(')[0].trim() + ' of ' + need + ' or more working days needs a medical certificate.')
+                        ? opt.textContent.split('(')[0].trim() + ' always needs a ' + doc + '.'
+                        : opt.textContent.split('(')[0].trim() + ' of ' + need + ' or more working days needs a ' + doc + '.')
                         + ' HR marks it received before approving.';
                 }
             }

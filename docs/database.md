@@ -1,7 +1,7 @@
 # Shyft database: ERD and data dictionary
 
 Database: `employmentleaveandovertimemanagementdb` (MySQL 5.7 / 8.0), created by EF Core migrations.
-Last updated with migration `20261214200000_DocumentSubmission`.
+Last updated with migration `20261214210000_PaternityProofAndEmployeeDetails`.
 
 ## ERD
 
@@ -63,7 +63,8 @@ UnderTimeRequest (one history table for all three request types).
 | | EligibleSex | varchar(6) | | Female (Maternity), Male (Paternity), null = anyone |
 | | MarriedOnly | bool | | Paternity Leave |
 | | SoloParentOnly | bool | | Solo Parent Leave |
-| | DocumentAfterDays | int | | Medical certificate needed from this many working days (Sick 3, Maternity 1) |
+| | DocumentAfterDays | int | | Document needed from this many working days (Sick 3, Maternity 1, Paternity 1) |
+| | DocumentName | varchar(60) | | Medical certificate (Sick, Maternity), Child's birth certificate (Paternity) |
 
 ### People and organization
 

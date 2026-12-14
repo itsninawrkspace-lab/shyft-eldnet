@@ -254,10 +254,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 }
                 else if (leaveType.DocumentAfterDays is int docDays && requested >= docDays)
                 {
-                    // Sick Leave of 3+ working days, Maternity Leave: a medical certificate,
-                    // sent through email or handed to HR personally.
+                    // Sick Leave of 3+ working days / Maternity: a medical certificate;
+                    // Paternity: the child's birth certificate. Sent through email or handed to HR.
                     if (DocumentSubmission.Clean(model.DocSentVia) == null)
-                        ModelState.AddModelError(nameof(model.DocSentVia), "Choose how you're giving HR your medical certificate.");
+                        ModelState.AddModelError(nameof(model.DocSentVia),
+                            $"Choose how you're giving HR your {(leaveType.DocumentName ?? "medical certificate").ToLowerInvariant()}.");
                 }
                 else if (requested > available)
                 {
@@ -403,7 +404,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 doc.ReceivedById = null;
             }
 
-            doc.DocumentType = "Medical certificate";
+            doc.DocumentType = type.DocumentName ?? "Medical certificate";
             doc.SubmittedVia = via;
         }
 
@@ -511,7 +512,8 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     Id = type.Id,
                     Name = type.LeaveName,
                     DaysLeft = balance.RemainingDays - held,
-                    DocumentAfterDays = type.DocumentAfterDays
+                    DocumentAfterDays = type.DocumentAfterDays,
+                    DocumentName = type.DocumentName ?? "Medical certificate"
                 });
             }
 

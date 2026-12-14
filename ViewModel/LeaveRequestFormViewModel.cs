@@ -47,7 +47,8 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public decimal DaysLeft { get; set; }
-        public int? DocumentAfterDays { get; set; }   // a medical certificate is needed from this many days
+        public int? DocumentAfterDays { get; set; }   // a document is needed from this many days
+        public string DocumentName { get; set; } = "Medical certificate";
     }
 
     // What the Overtime and Undertime forms send back to the server.

@@ -542,10 +542,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 case "hr-approve":
                     var deducted = "";
 
-                    // A leave that needs a medical certificate waits until HR has the paper.
+                    // A leave that needs a document (medical / birth certificate) waits until HR has it.
                     if (r.Kind == RequestRules.Leave &&
-                        await _db.LeaveDocuments.AnyAsync(d => d.LeaveRequestId == r.Id && d.ReceivedAt == null))
-                        return "Mark the medical certificate as received first (open the request's details).";
+                        await _db.LeaveDocuments.FirstOrDefaultAsync(d => d.LeaveRequestId == r.Id && d.ReceivedAt == null) is LeaveDocument missing)
+                        return $"Mark the {missing.DocumentType.ToLowerInvariant()} as received first (open the request's details).";
 
                     if (r.Kind == RequestRules.Leave && r.LeaveTypeId is int typeId)
                     {

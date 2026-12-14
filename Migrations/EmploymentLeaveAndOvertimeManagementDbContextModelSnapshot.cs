@@ -565,6 +565,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.Property<int?>("DocumentAfterDays")
                         .HasColumnType("int");
 
+                    b.Property<string>("DocumentName")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
                     b.Property<string>("EligibleSex")
                         .HasMaxLength(6)
                         .HasColumnType("varchar(6)");

@@ -63,14 +63,12 @@ The last column is the C# class and property that uses the column.
 |  | USER_NORMALIZED_NAME | varchar(256) | Unique | ApplicationUser.NormalizedUserName |
 |  | USER_NORMALIZED_EMAIL | varchar(256) |  | ApplicationUser.NormalizedEmail |
 |  | USER_SECURITY_STAMP | longtext, |  | ApplicationUser.SecurityStamp |
-|  | USER_CONCURRENCY_STAMP | longtext, |  | ApplicationUser.ConcurrencyStamp |
 |  | USER_LOCKOUT_END | datetime(6) |  | ApplicationUser.LockoutEnd |
 |  | USER_LOCKOUT_ENABLED | tinyint(1) |  | ApplicationUser.LockoutEnabled |
 |  | USER_FAILED_COUNT | int(11) |  | ApplicationUser.AccessFailedCount |
 | **role** | ROLE_ID | varchar(255) | PK | IdentityRole.Id |
 |  | ROLE_NAME | varchar(256) |  | IdentityRole.Name |
 |  | ROLE_NORMALIZED_NAME | varchar(256) | Unique | IdentityRole.NormalizedName |
-|  | ROLE_CONCURRENCY_STAMP | longtext, |  | IdentityRole.ConcurrencyStamp |
 | **user_role** | USER_ID | varchar(255) | PK, FK → user_account.USER_ID | IdentityUserRole<string>.UserId |
 |  | ROLE_ID | varchar(255) | PK, FK → role.ROLE_ID | IdentityUserRole<string>.RoleId |
 | **account_status** | ACCT_STATUS_ID | int(11) | PK | AccountStatus.Id |
@@ -187,4 +185,4 @@ The last column is the C# class and property that uses the column.
 
 `user_account` columns from USER_NAME to USER_FAILED_COUNT are standard ASP.NET Identity columns
 (log-in name, lockout after 5 wrong passwords, security stamps). Identity's email-confirmation,
-phone-confirmation and two-factor columns are not used by Shyft and were removed.
+phone-confirmation, two-factor and concurrency-stamp columns are not used by Shyft and were removed.

@@ -373,7 +373,10 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
                 b.Ignore(u => u.EmailConfirmed);
                 b.Ignore(u => u.PhoneNumberConfirmed);
                 b.Ignore(u => u.TwoFactorEnabled);
+                // One System Administrator, so no two-editor overwrite check is kept.
+                b.Ignore(u => u.ConcurrencyStamp);
             });
+            modelBuilder.Entity<IdentityRole>().Ignore(r => r.ConcurrencyStamp);
 
             // Table and column names follow the ERD (Data/ErdNames.cs).
             // Keep this last so it wins over any ToTable above.

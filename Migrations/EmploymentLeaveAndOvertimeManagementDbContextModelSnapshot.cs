@@ -72,10 +72,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasColumnName("ACCT_STATUS_ID")
                         .HasColumnType("int");
 
-                    b.Property<string>("ConcurrencyStamp")
-                        .HasColumnName("USER_CONCURRENCY_STAMP")
-                        .IsConcurrencyToken()
-                        .HasColumnType("longtext");
 
                     b.Property<DateTime>("DateRegistered")
                         .HasColumnName("DATE_REGISTERED")
@@ -1035,10 +1031,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasColumnName("ROLE_ID")
                         .HasColumnType("varchar(255)");
 
-                    b.Property<string>("ConcurrencyStamp")
-                        .HasColumnName("ROLE_CONCURRENCY_STAMP")
-                        .IsConcurrencyToken()
-                        .HasColumnType("longtext");
 
                     b.Property<string>("Name")
                         .HasColumnName("ROLE_NAME")

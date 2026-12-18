@@ -168,7 +168,7 @@ The last column is the C# class and property that uses the column.
 |  | REASON_ID | int(11) | FK → decision_reason.REASON_ID | RequestHistory.ReasonId |
 |  | HIST_ACTION | varchar(30) |  | RequestHistory.Action |
 |  | HIST_REMARKS | varchar(500) |  | RequestHistory.Remarks |
-|  | HIST_DATE | datetime(6) |  | RequestHistory.ActedAt |
+|  | HIST_DATE | datetime (to the minute) |  | RequestHistory.ActedAt |
 | **decision_reason** | REASON_ID | int(11) | PK | DecisionReason.Id |
 |  | REASON_NAME | varchar(60) | Unique | DecisionReason.Name |
 | **holiday** | HOLIDAY_ID | int(11) | PK | Holiday.Id |

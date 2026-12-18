@@ -379,12 +379,12 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
             modelBuilder.Entity<IdentityRole>().Ignore(r => r.ConcurrencyStamp);
 
             // These times keep the date, hour and minute only (seconds are saved as :00).
-            // The converter only changes what is written to MySQL, so the request
-            // history made from an activity log keeps its exact time.
+            // Steps from the same minute are put in order by their id.
             var toMinute = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
                 v => new DateTime(v.Year, v.Month, v.Day, v.Hour, v.Minute, 0, v.Kind),
                 v => v);
             modelBuilder.Entity<ActivityLog>().Property(l => l.CreatedAt).HasColumnType("datetime").HasConversion(toMinute);   // LOG_DATE
+            modelBuilder.Entity<RequestHistory>().Property(h => h.ActedAt).HasColumnType("datetime").HasConversion(toMinute);  // HIST_DATE
             modelBuilder.Entity<ContactMessage>().Property(m => m.SentAt).HasColumnType("datetime").HasConversion(toMinute);   // MSG_SENT_AT
             modelBuilder.Entity<ContactReply>().Property(r => r.RepliedAt).HasColumnType("datetime").HasConversion(toMinute);  // REPLY_DATE
             modelBuilder.Entity<LeaveDocument>(b =>

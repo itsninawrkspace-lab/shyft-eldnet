@@ -379,7 +379,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("ActedAt")
                         .HasColumnName("HIST_DATE")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("ActedById")
                         .HasColumnName("ACTED_BY_ID")

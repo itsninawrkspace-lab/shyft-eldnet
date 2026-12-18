@@ -323,7 +323,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                             LinkText = "View request details",
                             NoteFrom = by,
                             Note = step.Remarks,
-                            Steps = detailed ? StepsOf(r, allSteps, hrIds, step.ActedAt) : new(),
+                            Steps = detailed ? StepsOf(r, allSteps, hrIds, step.Id) : new(),
                             Facts = detailed ? FactsOf(r, step.ActedAt, types, credits, employee.Id) : new()
                         };
 
@@ -388,7 +388,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                                 Badge = "Waiting",
                                 Link = $"/Requests/Details/{r.Id}?kind={r.Kind}",
                                 LinkText = role == "HR" ? "Review and decide" : "Review request",
-                                Steps = detailed ? StepsOf(r, allSteps, hrIds, DateTime.Now) : new(),
+                                Steps = detailed ? StepsOf(r, allSteps, hrIds, int.MaxValue) : new(),
                                 Facts = detailed ? facts : new()
                             });
                         }
@@ -427,12 +427,13 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         // Submitted → Department Head → HR, as things stood at "asOf".
         // Tone: done (yellow), ok (green), bad (red), warn (orange), wait / skip (grey).
         private static List<NotifStep> StepsOf(RequestCenter.Req r, List<RequestHistory> allSteps,
-                                               HashSet<string> hrIds, DateTime asOf)
+                                               HashSet<string> hrIds, int upToId)
         {
             var head = new NotifStep("Department Head", "Waiting for review", "wait");
             var hr = new NotifStep("HR", "Waiting for decision", "wait");
 
-            foreach (var s in allSteps.Where(s => s.ActedAt <= asOf && s.RequestType == r.Kind && s.RequestId == r.Id))
+            foreach (var s in allSteps.Where(s => s.Id <= upToId &&   // by id: steps in the same minute share a time
+                                                s.RequestType == r.Kind && s.RequestId == r.Id))
             {
                 var isHr = s.ActedById != null && hrIds.Contains(s.ActedById);
                 var name = RequestHistoryWriter.NameOf(s);

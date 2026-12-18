@@ -128,6 +128,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasColumnName("USER_PASSWORD_HASH")
                         .HasColumnType("longtext");
 
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnName("USER_PHONE")
+                        .HasColumnType("longtext");
+
 
 
                     b.Property<string>("SecurityStamp")

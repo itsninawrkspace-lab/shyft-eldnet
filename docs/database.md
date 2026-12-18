@@ -54,6 +54,7 @@ The last column is the C# class and property that uses the column.
 |  | ACCT_STATUS_ID | int(11) | FK → account_status.ACCT_STATUS_ID | ApplicationUser.AccountStatusId |
 |  | USER_EMAIL | varchar(256) |  | ApplicationUser.Email |
 |  | USER_PASSWORD_HASH | longtext, |  | ApplicationUser.PasswordHash |
+|  | USER_PHONE | longtext, |  | ApplicationUser.PhoneNumber |
 |  | USER_FNAME | longtext |  | ApplicationUser.FirstName |
 |  | USER_LNAME | longtext |  | ApplicationUser.LastName |
 |  | USER_IS_ACTIVE | tinyint(1) |  | ApplicationUser.IsActive |
@@ -186,4 +187,4 @@ The last column is the C# class and property that uses the column.
 
 `user_account` columns from USER_NAME to USER_FAILED_COUNT are standard ASP.NET Identity columns
 (log-in name, lockout after 5 wrong passwords, security stamps). Identity's email-confirmation,
-phone and two-factor columns are not used by Shyft and were removed (the phone number is in `employee.EMP_PHONE`).
+phone-confirmation and two-factor columns are not used by Shyft and were removed.

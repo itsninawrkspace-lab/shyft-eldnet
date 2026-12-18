@@ -197,7 +197,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
                 {
                     var log = added
                         .Where(l => l.Description.Contains(name))
-                        .OrderByDescending(l => l.CreatedAt)
+                        .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
                         .FirstOrDefault();
 
                     items.Add(new Item(log?.CreatedAt ?? since, $"{name} has no department head yet.")

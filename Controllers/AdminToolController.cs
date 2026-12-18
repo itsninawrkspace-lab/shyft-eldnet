@@ -89,6 +89,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         {
             var logs = await _context.ActivityLogs
                 .OrderByDescending(x => x.CreatedAt)
+                .ThenByDescending(x => x.Id)   // same minute: newest entry first
                 .ToListAsync();
 
             var groups = new (string Label, string? Kind)[]

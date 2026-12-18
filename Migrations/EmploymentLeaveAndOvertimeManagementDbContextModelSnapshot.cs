@@ -39,7 +39,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnName("LOG_DATE")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("Description")
                         .HasColumnName("LOG_DESCRIPTION")

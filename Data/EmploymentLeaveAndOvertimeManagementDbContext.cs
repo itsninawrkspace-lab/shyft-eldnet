@@ -378,6 +378,15 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
             });
             modelBuilder.Entity<IdentityRole>().Ignore(r => r.ConcurrencyStamp);
 
+            // activity_log.LOG_DATE keeps the date, hour and minute only (seconds are
+            // saved as :00). The converter only changes what is written to MySQL, so the
+            // request history made from the same log keeps its exact time.
+            modelBuilder.Entity<ActivityLog>().Property(l => l.CreatedAt)
+                .HasColumnType("datetime")
+                .HasConversion(
+                    v => new DateTime(v.Year, v.Month, v.Day, v.Hour, v.Minute, 0, v.Kind),
+                    v => v);
+
             // Date-only columns (no time part): MySQL "date" instead of "datetime".
             modelBuilder.Entity<ApplicationUser>().Property(u => u.DateRegistered).HasColumnType("date");
             modelBuilder.Entity<Employee>().Property(e => e.HireDate).HasColumnType("date");

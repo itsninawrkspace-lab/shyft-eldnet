@@ -201,7 +201,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var logs = await _db.ActivityLogs
                 .Where(l => l.PerformedBy == name &&
                             (l.Action.EndsWith(" Recommended") || l.Action.EndsWith(" Not Recommended") || l.Action.EndsWith(" Returned")))
-                .OrderByDescending(l => l.CreatedAt)
+                .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
                 .Select(l => l.Description)
                 .ToListAsync();
 

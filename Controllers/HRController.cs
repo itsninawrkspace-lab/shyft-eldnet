@@ -77,7 +77,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                         .Where(l => l.Action.StartsWith("Leave") ||
                                     l.Action.StartsWith("Overtime") ||
                                     l.Action.StartsWith("Undertime"))
-                        .OrderByDescending(l => l.CreatedAt)
+                        .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
                         .Take(6)
                         .ToListAsync())
                     .Select(l => new ActivityModel

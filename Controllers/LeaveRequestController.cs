@@ -128,7 +128,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
             var tag = Services.RequestCenter.Tag("Leave", request.Id);
             var returned = await _db.ActivityLogs
                 .Where(l => l.Action == "Leave Returned" && l.Description.Contains(tag))
-                .OrderByDescending(l => l.CreatedAt)
+                .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
                 .FirstOrDefaultAsync();
             if (returned != null)
             {

@@ -181,7 +181,7 @@ The last column is the C# class and property that uses the column.
 |  | LOG_ACTION | varchar(100) |  | ActivityLog.Action |
 |  | LOG_DESCRIPTION | varchar(500) |  | ActivityLog.Description |
 |  | LOG_PERFORMED_BY | varchar(150) |  | ActivityLog.PerformedBy |
-|  | LOG_DATE | datetime(6) |  | ActivityLog.CreatedAt |
+|  | LOG_DATE | datetime (to the minute) |  | ActivityLog.CreatedAt |
 
 `user_account` columns from USER_NAME to USER_FAILED_COUNT are standard ASP.NET Identity columns
 (log-in name, lockout after 5 wrong passwords, security stamps). Identity's email-confirmation,

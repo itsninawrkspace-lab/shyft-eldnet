@@ -378,14 +378,20 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
             });
             modelBuilder.Entity<IdentityRole>().Ignore(r => r.ConcurrencyStamp);
 
-            // activity_log.LOG_DATE keeps the date, hour and minute only (seconds are
-            // saved as :00). The converter only changes what is written to MySQL, so the
-            // request history made from the same log keeps its exact time.
-            modelBuilder.Entity<ActivityLog>().Property(l => l.CreatedAt)
-                .HasColumnType("datetime")
-                .HasConversion(
-                    v => new DateTime(v.Year, v.Month, v.Day, v.Hour, v.Minute, 0, v.Kind),
-                    v => v);
+            // These times keep the date, hour and minute only (seconds are saved as :00).
+            // The converter only changes what is written to MySQL, so the request
+            // history made from an activity log keeps its exact time.
+            var toMinute = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+                v => new DateTime(v.Year, v.Month, v.Day, v.Hour, v.Minute, 0, v.Kind),
+                v => v);
+            modelBuilder.Entity<ActivityLog>().Property(l => l.CreatedAt).HasColumnType("datetime").HasConversion(toMinute);   // LOG_DATE
+            modelBuilder.Entity<ContactMessage>().Property(m => m.SentAt).HasColumnType("datetime").HasConversion(toMinute);   // MSG_SENT_AT
+            modelBuilder.Entity<ContactReply>().Property(r => r.RepliedAt).HasColumnType("datetime").HasConversion(toMinute);  // REPLY_DATE
+            modelBuilder.Entity<LeaveDocument>(b =>
+            {
+                b.Property(d => d.SubmittedAt).HasColumnType("datetime").HasConversion(toMinute);   // DOC_SUBMITTED_AT
+                b.Property(d => d.ReceivedAt).HasColumnType("datetime").HasConversion(toMinute);    // DOC_RECEIVED_AT (null stays null)
+            });
 
             // Date-only columns (no time part): MySQL "date" instead of "datetime".
             modelBuilder.Entity<ApplicationUser>().Property(u => u.DateRegistered).HasColumnType("date");

@@ -227,7 +227,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("SentAt")
                         .HasColumnName("MSG_SENT_AT")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("SentToRole")
                         .HasColumnName("MSG_SENT_TO_ROLE")
@@ -271,7 +271,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("RepliedAt")
                         .HasColumnName("REPLY_DATE")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("RepliedById")
                         .HasColumnName("REPLIED_BY_ID")
@@ -680,7 +680,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime?>("ReceivedAt")
                         .HasColumnName("DOC_RECEIVED_AT")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("ReceivedById")
                         .HasColumnName("RECEIVED_BY_ID")
@@ -688,7 +688,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnName("DOC_SUBMITTED_AT")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("SubmittedVia")
                         .HasColumnName("DOC_SUBMITTED_VIA")

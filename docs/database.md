@@ -84,12 +84,12 @@ The last column is the C# class and property that uses the column.
 |  | MSG_TOPIC | varchar(20) |  | ContactMessage.Topic |
 |  | MSG_SENT_TO_ROLE | varchar(20) |  | ContactMessage.SentToRole |
 |  | MSG_BODY | varchar(1000) |  | ContactMessage.Body |
-|  | MSG_SENT_AT | datetime(6) |  | ContactMessage.SentAt |
+|  | MSG_SENT_AT | datetime (to the minute) |  | ContactMessage.SentAt |
 | **contact_reply** | REPLY_ID | int(11) | PK | ContactReply.Id |
 |  | MSG_ID | int(11) | FK → contact_message.MSG_ID | ContactReply.ContactMessageId |
 |  | REPLIED_BY_ID | varchar(255) | FK → user_account.USER_ID | ContactReply.RepliedById |
 |  | REPLY_BODY | varchar(1000) |  | ContactReply.Body |
-|  | REPLY_DATE | datetime(6) |  | ContactReply.RepliedAt |
+|  | REPLY_DATE | datetime (to the minute) |  | ContactReply.RepliedAt |
 | **employee** | EMP_ID | int(11) | PK | Employee.Id |
 |  | USER_ID | varchar(255) | FK → user_account.USER_ID | Employee.ApplicationUserId |
 |  | DEPT_ID | int(11) | FK → department.DEPT_ID | Employee.DepartmentId |
@@ -139,8 +139,8 @@ The last column is the C# class and property that uses the column.
 |  | RECEIVED_BY_ID | varchar(255) | FK → user_account.USER_ID | LeaveDocument.ReceivedById |
 |  | DOC_TYPE | varchar(60) |  | LeaveDocument.DocumentType |
 |  | DOC_SUBMITTED_VIA | varchar(10) |  | LeaveDocument.SubmittedVia |
-|  | DOC_SUBMITTED_AT | datetime(6) |  | LeaveDocument.SubmittedAt |
-|  | DOC_RECEIVED_AT | datetime(6) |  | LeaveDocument.ReceivedAt |
+|  | DOC_SUBMITTED_AT | datetime (to the minute) |  | LeaveDocument.SubmittedAt |
+|  | DOC_RECEIVED_AT | datetime (to the minute) |  | LeaveDocument.ReceivedAt |
 | **overtime_request** | OT_ID | int(11) | PK | OvertimeRequest.Id |
 |  | EMP_ID | int(11) | FK → employee.EMP_ID | OvertimeRequest.EmployeeId |
 |  | STATUS_ID | int(11) | FK → request_status.STATUS_ID | OvertimeRequest.StatusId |

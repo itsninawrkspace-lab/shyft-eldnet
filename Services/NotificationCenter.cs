@@ -50,7 +50,17 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
 
             public DateTime When { get; }
             public string Text { get; }
-            public string Key => When.Ticks.ToString();          // used to mark one item read
+            // Used to mark one item read. Times are saved to the minute, so two items
+            // from the same minute would share a time; the text tells them apart.
+            public string Key => $"{When.Ticks}-{TextHash(Text):x8}";
+
+            // A fixed hash (FNV-1a): string.GetHashCode() changes every time the app starts.
+            private static uint TextHash(string s)
+            {
+                uint h = 2166136261;
+                foreach (var c in s) { h ^= c; h *= 16777619; }
+                return h;
+            }
             public string? Badge { get; init; }                   // Approved, Rejected, Waiting ...
             public string? By { get; init; }                      // HR, Dept Head
             public string? Details { get; init; }                 // plain text (messages, sign-ups)
@@ -404,7 +414,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             };
 
             thread.AddRange(m.Replies
-                .OrderBy(r => r.RepliedAt)
+                .OrderBy(r => r.RepliedAt).ThenBy(r => r.Id)
                 .Select(r => new NotifReply(
                     r.RepliedBy == null ? "Shyft" : $"{r.RepliedBy.FirstName} {r.RepliedBy.LastName}".Trim(),
                     r.RepliedAt.ToString("MMM d, h:mm tt"),

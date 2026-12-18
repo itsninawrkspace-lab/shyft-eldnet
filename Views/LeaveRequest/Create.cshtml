@@ -77,10 +77,10 @@
     <span asp-validation-for="StartDate" class="field-error"></span>
     <span asp-validation-for="EndDate" class="field-error"></span>
     <p class="days-preview" id="days-preview" aria-live="polite"></p>
-    <p class="muted xsmall">Weekends and holidays don’t count as leave days.</p>
+    <p class="muted xsmall">Leave days are calendar days: every day from the start to the end date counts, weekends included.</p>
 
     @* Medical certificate: shown when the leave type needs one for this many days
-       (Sick Leave 3+ working days, Maternity Leave always). No upload: hand the paper to HR. *@
+       (Sick Leave 3+ days, Maternity Leave always). No upload: hand the paper to HR. *@
     <fieldset class="form-section doc-section" id="doc-section" hidden>
         <legend id="doc-title">Medical certificate</legend>
         <p class="muted small" id="doc-why">This leave needs a medical certificate. HR marks it received before approving.</p>
@@ -112,23 +112,17 @@
 
 @section Scripts {
     <script>
-        // Shows "3 working days" under the dates and keeps "To" from going before "From".
-        // Weekends and holidays are skipped, the same way the server counts.
+        // Shows "3 days" under the dates and keeps "To" from going before "From".
+        // Calendar days, both ends included, the same way the server counts (SRS LEAVE-3).
         (function () {
             const from = document.getElementById('StartDate');
             const to = document.getElementById('EndDate');
             const out = document.getElementById('days-preview');
             const holidays = new Set(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Holidays)));
 
-            function workingDays(a, b) {
-                let n = 0;
+            function leaveDays(a, b) {
                 const d = new Date(a + 'T00:00:00'), end = new Date(b + 'T00:00:00');
-                for (; d <= end; d.setDate(d.getDate() + 1)) {
-                    const day = d.getDay();
-                    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                    if (day !== 0 && day !== 6 && !holidays.has(key)) n++;
-                }
-                return n;
+                return Math.round((end - d) / 86400000) + 1;
             }
 
             // Show the medical certificate fields when this leave needs one.
@@ -148,7 +142,7 @@
                     document.getElementById('doc-title').textContent = docName;
                     docWhy.textContent = (need === 1
                         ? opt.textContent.split('(')[0].trim() + ' always needs a ' + doc + '.'
-                        : opt.textContent.split('(')[0].trim() + ' of ' + need + ' or more working days needs a ' + doc + '.')
+                        : opt.textContent.split('(')[0].trim() + ' of ' + need + ' or more days needs a ' + doc + '.')
                         + ' HR marks it received before approving.';
                 }
             }
@@ -157,11 +151,9 @@
             function update() {
                 if (from.value) to.min = from.value;
                 if (!from.value || !to.value || to.value < from.value) { out.textContent = ''; updateDoc(0); return; }
-                const days = workingDays(from.value, to.value);
+                const days = leaveDays(from.value, to.value);
                 updateDoc(days);
-                out.innerHTML = days === 0
-                    ? 'These dates are all weekends or holidays.'
-                    : 'Counts as <strong>' + days + (days === 1 ? ' working day' : ' working days') + '</strong>';
+                out.innerHTML = 'Counts as <strong>' + days + (days === 1 ? ' day' : ' days') + '</strong>';
             }
 
             from.addEventListener('change', function () {

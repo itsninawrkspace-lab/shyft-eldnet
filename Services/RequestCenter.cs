@@ -148,7 +148,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
             }
         }
 
-        // Holidays HR manages; leave days skip them and weekends.
+        // Holidays HR manages (leave days are calendar days and no longer skip them).
         private HashSet<DateTime>? _holidays;
         private HashSet<DateTime> Holidays => _holidays ??= _db.Holidays.AsNoTracking()
             .Select(h => h.Date).ToList()
@@ -157,7 +157,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Services
         private Req FromLeave(LeaveRequest r)
         {
             var name = r.LeaveType?.LeaveName ?? "Leave";
-            var days = LeaveRules.WorkingDays(r.StartDate, r.EndDate, Holidays);   // working days
+            var days = LeaveRules.LeaveDays(r.StartDate, r.EndDate);   // calendar days (SRS LEAVE-3)
 
             return new Req
             {

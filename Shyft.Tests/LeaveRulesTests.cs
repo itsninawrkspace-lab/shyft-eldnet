@@ -8,6 +8,22 @@ public class LeaveRulesTests
 {
     private static readonly HashSet<DateTime> NoHolidays = new();
 
+    // ---------------- Leave days (calendar days, SRS LEAVE-3) ----------------
+
+    [Fact]
+    public void LeaveDays_counts_every_calendar_day()
+    {
+        // Fri Dec 11 → Mon Dec 14, 2026 = 4 days, the weekend included
+        Assert.Equal(4, LeaveRules.LeaveDays(new DateTime(2026, 12, 11), new DateTime(2026, 12, 14)));
+    }
+
+    [Fact]
+    public void LeaveDays_is_one_for_a_single_day_and_zero_when_reversed()
+    {
+        Assert.Equal(1, LeaveRules.LeaveDays(new DateTime(2026, 12, 21), new DateTime(2026, 12, 21)));
+        Assert.Equal(0, LeaveRules.LeaveDays(new DateTime(2026, 12, 22), new DateTime(2026, 12, 21)));
+    }
+
     // ---------------- Working days ----------------
 
     [Fact]

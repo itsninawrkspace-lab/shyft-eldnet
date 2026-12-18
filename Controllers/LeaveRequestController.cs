@@ -247,20 +247,16 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                 var available = balance.RemainingDays - held;
                 var requested = DaysBetween(start, end);
 
-                if (requested == 0)
+                if (leaveType.DocumentAfterDays is int docDays && requested >= docDays)
                 {
-                    ModelState.AddModelError(nameof(model.StartDate),
-                        "These dates are all weekends or holidays. Pick at least one working day.");
-                }
-                else if (leaveType.DocumentAfterDays is int docDays && requested >= docDays)
-                {
-                    // Sick Leave of 3+ working days / Maternity: a medical certificate;
+                    // Sick Leave of 3+ days / Maternity: a medical certificate;
                     // Paternity: the child's birth certificate. Sent through email or handed to HR.
                     if (DocumentSubmission.Clean(model.DocSentVia) == null)
                         ModelState.AddModelError(nameof(model.DocSentVia),
                             $"Choose how you're giving HR your {(leaveType.DocumentName ?? "medical certificate").ToLowerInvariant()}.");
                 }
-                else if (requested > available)
+
+                if (requested > available)
                 {
                     ModelState.AddModelError(nameof(model.LeaveTypeId),
                         $"Not enough credits: {available:0.#} {leaveType.LeaveName} day(s) left after your pending requests.");
@@ -369,10 +365,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // Helpers
         // ---------------------------------------------------------------
 
-        // Working days, both ends included: weekends and holidays (the Holidays
-        // table HR manages) don't count. Fri → Mon = 2 days.
+        // Calendar days, both ends included (SRS LEAVE-3, BR-16). Fri → Mon = 4 days.
         private int DaysBetween(DateTime start, DateTime end)
-            => LeaveRules.WorkingDays(start, end, Holidays);
+            => LeaveRules.LeaveDays(start, end);
 
         // Saves (or removes) the medical certificate details of a leave.
         // The caller saves the changes.

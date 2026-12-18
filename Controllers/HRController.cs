@@ -541,7 +541,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         }
 
         // =====================================================
-        // HOLIDAYS (leave days skip weekends and these dates)
+        // HOLIDAYS (the company holiday calendar)
         // GET  /HR/Holidays?year=2026
         // POST /HR/AddHoliday      date, name
         // POST /HR/DeleteHoliday/{id}

@@ -76,20 +76,11 @@
                                 <div class="actions">
                                     <button type="button" class="btn btn-outline-plain btn-sm" data-open="edit-@a.Id">Edit</button>
                                     <button type="button" class="btn btn-outline-plain btn-sm" data-open="role-@a.Id">Change Role</button>
-                                    <form method="post" action="@Model.BaseUrl/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)">
+                                    <form method="post" action="@Model.BaseUrl/AccountActive/@a.Id?active=@(!a.Active)&back=@Uri.EscapeDataString(back)"
+                                          data-name="@a.Name" onsubmit="@(a.Active ? "return confirm('Deactivate ' + this.dataset.name + '? They won’t be able to log in until the account is activated again.');" : null)">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="btn btn-outline-plain btn-sm @(a.Active ? "btn-danger-text" : "")">@(a.Active ? "Deactivate" : "Activate")</button>
                                     </form>
-                                    @if (a.HasHistory)
-                                    {
-                                        @* Has requests or decisions on record: deactivate instead, so the records stay. *@
-                                        <button type="button" class="btn btn-outline-plain btn-sm" disabled
-                                                title="Has request history. Deactivate it instead so the records stay.">Delete</button>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="btn btn-outline-plain btn-sm btn-danger-text" data-open="del-acc-@a.Id">Delete</button>
-                                    }
                                 </div>
                             }
                         </td>
@@ -99,28 +90,6 @@
         </table>
     </div>
 </section>
-
-@* ---------- Delete account (only accounts with no history) ---------- *@
-@foreach (var a in Model.Accounts.Where(x => !x.IsMe && !x.HasHistory))
-{
-    <div class="modal-backdrop" id="del-acc-@a.Id" data-backdrop hidden>
-        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="da-@a.Id" method="post" action="@Model.BaseUrl/DeleteAccount/@a.Id?back=@Uri.EscapeDataString(back)">
-            @Html.AntiForgeryToken()
-            <div class="modal-head">
-                <div>
-                    <h2 id="da-@a.Id">Delete @a.Name’s account?</h2>
-                    <p class="muted small">@a.EmployeeId · @a.RoleLabel. The account, its employee record and leave credits are removed permanently. This can’t be undone.</p>
-                </div>
-                <button type="button" class="modal-close" data-close aria-label="Close">@ShyftIcons.Get("x")</button>
-            </div>
-            <p class="muted small">Only accounts with no requests or decisions can be deleted. To keep someone’s records, deactivate instead.</p>
-            <div class="modal-actions">
-                <button type="button" class="btn btn-outline-plain" data-close>Keep It</button>
-                <button type="submit" class="btn btn-danger">Delete Account</button>
-            </div>
-        </form>
-    </div>
-}
 
 @* ---------- Create Account ---------- *@
 <div class="modal-backdrop" id="create-account" data-backdrop hidden="@(!Model.ShowCreateForm)">

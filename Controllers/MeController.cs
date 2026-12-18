@@ -337,10 +337,9 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                                 r.StartDate < nextYear && r.EndDate >= yearStart)
                     .ToListAsync();
 
-                // Working days: weekends and holidays don't count.
-                var holidays = (await _db.Holidays.Select(h => h.Date).ToListAsync()).Select(d => d.Date).ToHashSet();
+                // Calendar days, both ends included (SRS LEAVE-3).
                 decimal Days(DateTime from, DateTime to) =>
-                    Services.Rules.LeaveRules.WorkingDays(from, to, holidays);
+                    Services.Rules.LeaveRules.LeaveDays(from, to);
 
                 // Only the leave types this employee may file (e.g. no Paternity for women).
                 foreach (var type in types.Where(t => Services.Rules.LeaveRules.IsEligible(t, employee)))

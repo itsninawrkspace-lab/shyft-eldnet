@@ -8,6 +8,11 @@ namespace Employee_Leave_and_Overtime_Management_System.Services.Rules
     // ------------------------------------------------------------------
     public static class LeaveRules
     {
+        // Leave days (SRS LEAVE-3, BR-16): calendar days from "from" to "to",
+        // both included. Weekends and holidays count. Fri → Mon is 4 days.
+        public static int LeaveDays(DateTime from, DateTime to) =>
+            to.Date < from.Date ? 0 : (to.Date - from.Date).Days + 1;
+
         // Working days from "from" to "to" (both included): Saturdays,
         // Sundays and holidays don't count. Fri → Mon is 2 days.
         public static int WorkingDays(DateTime from, DateTime to, ISet<DateTime> holidays)

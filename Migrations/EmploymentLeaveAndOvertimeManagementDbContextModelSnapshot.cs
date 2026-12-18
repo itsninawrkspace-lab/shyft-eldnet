@@ -25,104 +25,130 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ActivityLog", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("LOG_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Action")
+                        .HasColumnName("LOG_ACTION")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnName("LOG_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Description")
+                        .HasColumnName("LOG_DESCRIPTION")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
                     b.Property<string>("PerformedBy")
+                        .HasColumnName("LOG_PERFORMED_BY")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("ActivityLogs");
+                    b.ToTable("activity_log");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
+                        .HasColumnName("USER_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<int>("AccessFailedCount")
+                        .HasColumnName("USER_FAILED_COUNT")
                         .HasColumnType("int");
 
                     b.Property<int>("AccountStatusId")
+                        .HasColumnName("ACCT_STATUS_ID")
                         .HasColumnType("int");
 
                     b.Property<string>("ConcurrencyStamp")
+                        .HasColumnName("USER_CONCURRENCY_STAMP")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
 
                     b.Property<DateTime>("DateRegistered")
+                        .HasColumnName("DATE_REGISTERED")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Email")
+                        .HasColumnName("USER_EMAIL")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
                     b.Property<bool>("EmailConfirmed")
+                        .HasColumnName("USER_EMAIL_CONFIRMED")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("EmployeeNumber")
+                        .HasColumnName("USER_EMP_NUMBER")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
                     b.Property<string>("FirstName")
+                        .HasColumnName("USER_FNAME")
                         .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnName("USER_IS_ACTIVE")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("LastName")
+                        .HasColumnName("USER_LNAME")
                         .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<bool>("LockoutEnabled")
+                        .HasColumnName("USER_LOCKOUT_ENABLED")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnName("USER_LOCKOUT_END")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("NormalizedEmail")
+                        .HasColumnName("USER_NORMALIZED_EMAIL")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
                     b.Property<string>("NormalizedUserName")
+                        .HasColumnName("USER_NORMALIZED_NAME")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
                     b.Property<string>("PasswordHash")
+                        .HasColumnName("USER_PASSWORD_HASH")
                         .HasColumnType("longtext");
 
                     b.Property<string>("PhoneNumber")
+                        .HasColumnName("USER_PHONE")
                         .HasColumnType("longtext");
 
                     b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnName("USER_PHONE_CONFIRMED")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("SecurityStamp")
+                        .HasColumnName("USER_SECURITY_STAMP")
                         .HasColumnType("longtext");
 
                     b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnName("USER_TWO_FACTOR_ENABLED")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("UserName")
+                        .HasColumnName("USER_NAME")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
@@ -137,18 +163,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
-                    b.ToTable("AspNetUsers", (string)null);
+                    b.ToTable("user_account", (string)null);
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.AccountStatus", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("ACCT_STATUS_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
+                        .HasColumnName("ACCT_STATUS_NAME")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
@@ -158,7 +186,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("AccountStatuses");
+                    b.ToTable("account_status");
 
                     b.HasData(
                         new
@@ -181,38 +209,46 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactMessage", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("MSG_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Body")
+                        .HasColumnName("MSG_BODY")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
                     b.Property<string>("SenderEmail")
+                        .HasColumnName("SENDER_EMAIL")
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
                     b.Property<string>("SenderName")
+                        .HasColumnName("SENDER_NAME")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.Property<string>("SenderUserId")
+                        .HasColumnName("SENDER_USER_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<DateTime>("SentAt")
+                        .HasColumnName("MSG_SENT_AT")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("SentToRole")
+                        .HasColumnName("MSG_SENT_TO_ROLE")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
                     b.Property<string>("Topic")
+                        .HasColumnName("MSG_TOPIC")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
@@ -223,29 +259,34 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("SentToRole");
 
-                    b.ToTable("ContactMessages");
+                    b.ToTable("contact_message");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ContactReply", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("REPLY_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Body")
+                        .HasColumnName("REPLY_BODY")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
                     b.Property<int>("ContactMessageId")
+                        .HasColumnName("MSG_ID")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("RepliedAt")
+                        .HasColumnName("REPLY_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("RepliedById")
+                        .HasColumnName("REPLIED_BY_ID")
                         .HasColumnType("varchar(255)");
 
                     b.HasKey("Id");
@@ -254,18 +295,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("RepliedById");
 
-                    b.ToTable("ContactReplies");
+                    b.ToTable("contact_reply");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.DecisionReason", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("REASON_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
+                        .HasColumnName("REASON_NAME")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
@@ -275,7 +318,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("DecisionReasons");
+                    b.ToTable("decision_reason");
 
                     b.HasData(
                         new
@@ -318,12 +361,14 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Position", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("POS_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
+                        .HasColumnName("POS_NAME")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -332,44 +377,53 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasAlternateKey("Name");
 
-                    b.ToTable("Positions");
+                    b.ToTable("position");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.RequestHistory", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("HIST_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("ActedAt")
+                        .HasColumnName("HIST_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("ActedById")
+                        .HasColumnName("ACTED_BY_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("Action")
+                        .HasColumnName("HIST_ACTION")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
                     b.Property<int?>("ReasonId")
+                        .HasColumnName("REASON_ID")
                         .HasColumnType("int");
 
                     b.Property<string>("Remarks")
+                        .HasColumnName("HIST_REMARKS")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
                     b.Property<int>("RequestId")
+                        .HasColumnName("REQUEST_ID")
                         .HasColumnType("int");
 
                     b.Property<string>("RequestType")
+                        .HasColumnName("REQUEST_TYPE")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)");
 
                     b.Property<int>("StatusId")
+                        .HasColumnName("STATUS_ID")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -382,18 +436,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("RequestType", "RequestId");
 
-                    b.ToTable("RequestHistories");
+                    b.ToTable("request_history");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.CivilStatus", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("CIVIL_STATUS_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
+                        .HasColumnName("CIVIL_STATUS_NAME")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
@@ -403,7 +459,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("CivilStatuses");
+                    b.ToTable("civil_status");
 
                     b.HasData(
                         new
@@ -431,72 +487,87 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Department", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("DEPT_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("DepartmentName")
+                        .HasColumnName("DEPT_NAME")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.Property<string>("Description")
+                        .HasColumnName("DEPT_DESCRIPTION")
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Departments");
+                    b.ToTable("department");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Employee", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("EMP_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ApplicationUserId")
+                        .HasColumnName("USER_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<int?>("CivilStatusId")
+                        .HasColumnName("CIVIL_STATUS_ID")
                         .HasColumnType("int");
 
                     b.Property<int>("DepartmentId")
+                        .HasColumnName("DEPT_ID")
                         .HasColumnType("int");
 
                     b.Property<string>("Email")
+                        .HasColumnName("EMP_EMAIL")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.Property<string>("FirstName")
+                        .HasColumnName("EMP_FNAME")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
                     b.Property<DateTime>("HireDate")
+                        .HasColumnName("EMP_HIRE_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("LastName")
+                        .HasColumnName("EMP_LNAME")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
                     b.Property<string>("PhoneNumber")
+                        .HasColumnName("EMP_PHONE")
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
                     b.Property<bool>("IsSoloParent")
+                        .HasColumnName("EMP_IS_SOLO_PARENT")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Position")
+                        .HasColumnName("EMP_POSITION")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.Property<string>("Sex")
+                        .HasColumnName("EMP_SEX")
                         .HasMaxLength(6)
                         .HasColumnType("varchar(6)");
 
@@ -510,21 +581,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("Position");
 
-                    b.ToTable("Employees");
+                    b.ToTable("employee");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Holiday", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("HOLIDAY_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("Date")
+                        .HasColumnName("HOLIDAY_DATE")
                         .HasColumnType("date");
 
                     b.Property<string>("Name")
+                        .HasColumnName("HOLIDAY_NAME")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -534,21 +608,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("Date")
                         .IsUnique();
 
-                    b.ToTable("Holidays");
+                    b.ToTable("holiday");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveBalance", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("BAL_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("LeaveCreditId")
+                        .HasColumnName("CREDIT_ID")
                         .HasColumnType("int");
 
                     b.Property<int>("RemainingDays")
+                        .HasColumnName("BAL_REMAINING_DAYS")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -556,27 +633,32 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("LeaveCreditId")
                         .IsUnique();
 
-                    b.ToTable("LeaveBalances");
+                    b.ToTable("leave_balance");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveCredit", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("CREDIT_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("Days")
+                        .HasColumnName("CREDIT_DAYS")
                         .HasColumnType("int");
 
                     b.Property<int>("EmployeeId")
+                        .HasColumnName("EMP_ID")
                         .HasColumnType("int");
 
                     b.Property<int>("LeaveTypeId")
+                        .HasColumnName("LTYPE_ID")
                         .HasColumnType("int");
 
                     b.Property<int>("Year")
+                        .HasColumnName("CREDIT_YEAR")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -586,35 +668,42 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("EmployeeId", "LeaveTypeId", "Year")
                         .IsUnique();
 
-                    b.ToTable("LeaveCredits");
+                    b.ToTable("leave_credit");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveDocument", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("DOC_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("DocumentType")
+                        .HasColumnName("DOC_TYPE")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
 
                     b.Property<int>("LeaveRequestId")
+                        .HasColumnName("LREQ_ID")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnName("DOC_RECEIVED_AT")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("ReceivedById")
+                        .HasColumnName("RECEIVED_BY_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<DateTime>("SubmittedAt")
+                        .HasColumnName("DOC_SUBMITTED_AT")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("SubmittedVia")
+                        .HasColumnName("DOC_SUBMITTED_VIA")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)");
@@ -626,80 +715,97 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("ReceivedById");
 
-                    b.ToTable("LeaveDocuments");
+                    b.ToTable("leave_document");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.LeaveType", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("LTYPE_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("DefaultDays")
+                        .HasColumnName("LTYPE_DEFAULT_DAYS")
                         .HasColumnType("int");
 
                     b.Property<string>("Description")
+                        .HasColumnName("LTYPE_DESCRIPTION")
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
 
                     b.Property<int?>("DocumentAfterDays")
+                        .HasColumnName("LTYPE_DOC_AFTER_DAYS")
                         .HasColumnType("int");
 
                     b.Property<string>("DocumentName")
+                        .HasColumnName("LTYPE_DOC_NAME")
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)");
 
                     b.Property<string>("EligibleSex")
+                        .HasColumnName("LTYPE_ELIGIBLE_SEX")
                         .HasMaxLength(6)
                         .HasColumnType("varchar(6)");
 
                     b.Property<bool>("MarriedOnly")
+                        .HasColumnName("LTYPE_MARRIED_ONLY")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("SoloParentOnly")
+                        .HasColumnName("LTYPE_SOLO_PARENT_ONLY")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("LeaveName")
+                        .HasColumnName("LTYPE_NAME")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("LeaveTypes");
+                    b.ToTable("leave_type");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Request.LeaveRequest", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("LREQ_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("DateFiled")
+                        .HasColumnName("LREQ_DATE_FILED")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("EmployeeId")
+                        .HasColumnName("EMP_ID")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("EndDate")
+                        .HasColumnName("LREQ_END_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("LeaveTypeId")
+                        .HasColumnName("LTYPE_ID")
                         .HasColumnType("int");
 
                     b.Property<string>("Reason")
+                        .HasColumnName("LREQ_REASON")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
                     b.Property<DateTime>("StartDate")
+                        .HasColumnName("LREQ_START_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("StatusId")
+                        .HasColumnName("STATUS_ID")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -710,41 +816,50 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("StatusId");
 
-                    b.ToTable("LeaveRequests");
+                    b.ToTable("leave_request");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Request.OvertimeRequest", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("OT_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("DateFiled")
+                        .HasColumnName("OT_DATE_FILED")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("EmployeeId")
+                        .HasColumnName("EMP_ID")
                         .HasColumnType("int");
 
                     b.Property<TimeSpan>("EndTime")
+                        .HasColumnName("OT_END_TIME")
                         .HasColumnType("time(6)");
 
                     b.Property<decimal>("Hours")
+                        .HasColumnName("OT_HOURS")
                         .HasColumnType("decimal(65,30)");
 
                     b.Property<DateTime>("OvertimeDate")
+                        .HasColumnName("OT_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Reason")
+                        .HasColumnName("OT_REASON")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
                     b.Property<TimeSpan>("StartTime")
+                        .HasColumnName("OT_START_TIME")
                         .HasColumnType("time(6)");
 
                     b.Property<int>("StatusId")
+                        .HasColumnName("STATUS_ID")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -753,38 +868,46 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("StatusId");
 
-                    b.ToTable("OvertimeRequests");
+                    b.ToTable("overtime_request");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.Request.UnderTimeRequest", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("UT_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("DateFiled")
+                        .HasColumnName("UT_DATE_FILED")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int>("EmployeeId")
+                        .HasColumnName("EMP_ID")
                         .HasColumnType("int");
 
                     b.Property<string>("Reason")
+                        .HasColumnName("UT_REASON")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
                     b.Property<DateTime>("RequestDate")
+                        .HasColumnName("UT_DATE")
                         .HasColumnType("datetime(6)");
 
                     b.Property<TimeSpan>("RequestedEndTime")
+                        .HasColumnName("UT_END_TIME")
                         .HasColumnType("time(6)");
 
                     b.Property<TimeSpan>("RequestedStartTime")
+                        .HasColumnName("UT_START_TIME")
                         .HasColumnType("time(6)");
 
                     b.Property<int>("StatusId")
+                        .HasColumnName("STATUS_ID")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -793,18 +916,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.HasIndex("StatusId");
 
-                    b.ToTable("UnderTimeRequest");
+                    b.ToTable("undertime_request");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.RequestStatus", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("STATUS_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
+                        .HasColumnName("STATUS_NAME")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
@@ -814,7 +939,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("RequestStatuses");
+                    b.ToTable("request_status");
 
                     b.HasData(
                         new
@@ -852,17 +977,20 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.SystemSetting", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("SETTING_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("SettingKey")
+                        .HasColumnName("SETTING_KEY")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
                     b.Property<string>("SettingValue")
+                        .HasColumnName("SETTING_VALUE")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -872,27 +1000,31 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("SettingKey")
                         .IsUnique();
 
-                    b.ToTable("AppSettings");
+                    b.ToTable("app_setting");
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.UserPreference", b =>
                 {
                     b.Property<int>("Id")
+                        .HasColumnName("PREF_ID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
+                        .HasColumnName("PREF_NAME")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
                     b.Property<string>("UserId")
+                        .HasColumnName("USER_ID")
                         .IsRequired()
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("Value")
+                        .HasColumnName("PREF_VALUE")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -902,23 +1034,27 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                     b.HasIndex("UserId", "Name")
                         .IsUnique();
 
-                    b.ToTable("UserPreferences");
+                    b.ToTable("user_preference");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
+                        .HasColumnName("ROLE_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("ConcurrencyStamp")
+                        .HasColumnName("ROLE_CONCURRENCY_STAMP")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
 
                     b.Property<string>("Name")
+                        .HasColumnName("ROLE_NAME")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
                     b.Property<string>("NormalizedName")
+                        .HasColumnName("ROLE_NORMALIZED_NAME")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
@@ -928,22 +1064,24 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .IsUnique()
                         .HasDatabaseName("RoleNameIndex");
 
-                    b.ToTable("AspNetRoles", (string)null);
+                    b.ToTable("role", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
                 {
                     b.Property<string>("UserId")
+                        .HasColumnName("USER_ID")
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("RoleId")
+                        .HasColumnName("ROLE_ID")
                         .HasColumnType("varchar(255)");
 
                     b.HasKey("UserId", "RoleId");
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetUserRoles", (string)null);
+                    b.ToTable("user_role", (string)null);
                 });
 
             modelBuilder.Entity("Employee_Leave_and_Overtime_Management_System.Models.ApplicationUser", b =>

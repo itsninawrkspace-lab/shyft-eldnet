@@ -365,6 +365,10 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
                 .Property(a => a.Description)
                 .HasMaxLength(500)
                 .IsRequired();
+
+            // Table and column names follow the ERD (Data/ErdNames.cs).
+            // Keep this last so it wins over any ToTable above.
+            ErdNames.Apply(modelBuilder);
         }
     }
 }

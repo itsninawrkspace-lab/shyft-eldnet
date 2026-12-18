@@ -1,163 +1,192 @@
 # Shyft database: ERD and data dictionary
 
-Database: `employmentleaveandovertimemanagementdb` (MySQL 5.7 / 8.0), created by EF Core migrations.
-Last updated with migration `20261214210000_PaternityProofAndEmployeeDetails`.
+Database: `employmentleaveandovertimemanagementdb` (MySQL 5.7), created by EF Core migrations.
+Table and column names follow the ERD in the SRS (Appendix B.2) since migration
+`20261218100000_ErdNames`. The C# classes keep their own names; `Data/ErdNames.cs` maps them.
+
+MySQL on Windows shows table names in lowercase (`leave_request` = LEAVE_REQUEST in the ERD).
 
 ## ERD
 
 ```mermaid
 erDiagram
-    AccountStatuses ||--o{ AspNetUsers : "AccountStatusId"
-    AspNetUsers ||--o{ AspNetUserRoles : ""
-    AspNetRoles ||--o{ AspNetUserRoles : ""
-    AspNetUsers ||--o| Employees : "ApplicationUserId"
-    AspNetUsers ||--o{ UserPreferences : "UserId"
-    AspNetUsers ||--o{ RequestHistories : "ActedById"
-    Departments ||--o{ Employees : "DepartmentId"
-    Positions ||--o{ Employees : "Position (Name)"
-    Employees ||--o{ LeaveCredits : "EmployeeId"
-    LeaveTypes ||--o{ LeaveCredits : "LeaveTypeId"
-    LeaveCredits ||--|| LeaveBalances : "LeaveCreditId"
-    Employees ||--o{ LeaveRequests : "EmployeeId"
-    LeaveTypes ||--o{ LeaveRequests : "LeaveTypeId"
-    Employees ||--o{ OvertimeRequests : "EmployeeId"
-    Employees ||--o{ UnderTimeRequest : "EmployeeId"
-    RequestStatuses ||--o{ LeaveRequests : "StatusId"
-    RequestStatuses ||--o{ OvertimeRequests : "StatusId"
-    RequestStatuses ||--o{ UnderTimeRequest : "StatusId"
-    RequestStatuses ||--o{ RequestHistories : "StatusId"
-    DecisionReasons ||--o{ RequestHistories : "ReasonId"
-    CivilStatuses ||--o{ Employees : "CivilStatusId"
-    LeaveRequests ||--o| LeaveDocuments : "LeaveRequestId"
-    AspNetUsers ||--o{ LeaveDocuments : "ReceivedById"
-    AspNetUsers ||--o{ ContactMessages : "SenderUserId"
-    ContactMessages ||--o{ ContactReplies : "ContactMessageId"
-    AspNetUsers ||--o{ ContactReplies : "RepliedById"
+    account_status ||--o{ user_account : "ACCT_STATUS_ID"
+    role ||--o{ user_role : "ROLE_ID"
+    user_account ||--o{ user_role : "USER_ID"
+    user_account ||--o{ user_preference : "USER_ID"
+    user_account ||--o{ contact_message : "SENDER_USER_ID"
+    user_account ||--o{ contact_reply : "REPLIED_BY_ID"
+    contact_message ||--o{ contact_reply : "MSG_ID"
+    user_account ||--o{ employee : "USER_ID"
+    civil_status ||--o{ employee : "CIVIL_STATUS_ID"
+    department ||--o{ employee : "DEPT_ID"
+    position ||--o{ employee : "EMP_POSITION"
+    employee ||--o{ leave_credit : "EMP_ID"
+    leave_type ||--o{ leave_credit : "LTYPE_ID"
+    leave_credit ||--o{ leave_balance : "CREDIT_ID"
+    employee ||--o{ leave_request : "EMP_ID"
+    leave_type ||--o{ leave_request : "LTYPE_ID"
+    request_status ||--o{ leave_request : "STATUS_ID"
+    user_account ||--o{ leave_document : "RECEIVED_BY_ID"
+    leave_request ||--o{ leave_document : "LREQ_ID"
+    employee ||--o{ overtime_request : "EMP_ID"
+    request_status ||--o{ overtime_request : "STATUS_ID"
+    employee ||--o{ undertime_request : "EMP_ID"
+    request_status ||--o{ undertime_request : "STATUS_ID"
+    user_account ||--o{ request_history : "ACTED_BY_ID"
+    decision_reason ||--o{ request_history : "REASON_ID"
+    request_status ||--o{ request_history : "STATUS_ID"
 ```
 
-`Holidays` has no relationships: leave days skip weekends and the dates in it.
-
-`RequestHistories.RequestType + RequestId` points to a row in LeaveRequests, OvertimeRequests or
-UnderTimeRequest (one history table for all three request types).
+`holiday`, `app_setting` and `activity_log` have no relationships.
+`request_history.REQUEST_TYPE + REQUEST_ID` points to a row in leave_request, overtime_request
+or undertime_request (one history table for all three request types).
+`employee.EMP_POSITION` points to `position.POS_NAME` (the unique position name).
 
 ## Data dictionary
 
-### Lookup tables
+The last column is the C# class and property that uses the column.
 
-| Table | Column | Type | Key | Notes |
+| Table | Column | Type | Key | C# property |
 |---|---|---|---|---|
-| **RequestStatuses** | Id | int | PK | 1 Pending, 2 Pending HR Review, 3 Approved, 4 Rejected, 5 Returned, 6 Cancelled |
-| | Name | varchar(30) | Unique | |
-| **AccountStatuses** | Id | int | PK | 1 Pending, 2 Approved, 3 Declined |
-| | Name | varchar(20) | Unique | |
-| **DecisionReasons** | Id | int | PK | 1 Coverage conflict … 7 Other |
-| | Name | varchar(60) | Unique | Picked when a request is rejected or returned |
-| **Positions** | Id | int | PK | |
-| | Name | varchar(100) | Unique (AK) | Employees.Position points here; new positions are added automatically |
-| **CivilStatuses** | Id | int | PK | 1 Single, 2 Married, 3 Widowed, 4 Separated |
-| | Name | varchar(20) | Unique | |
-| **Holidays** | Id | int | PK | Managed by HR (HR → Holidays) |
-| | Date | date | Unique | Not counted as a leave day |
-| | Name | varchar(100) | | e.g. Rizal Day |
-| **LeaveTypes** | Id | int | PK | |
-| | LeaveName | varchar | | Vacation, Sick, Maternity (105 days, RA 11210), … |
-| | Description | varchar | | |
-| | DefaultDays | int | | Yearly days given to each employee |
-| | EligibleSex | varchar(6) | | Female (Maternity), Male (Paternity), null = anyone |
-| | MarriedOnly | bool | | Paternity Leave |
-| | SoloParentOnly | bool | | Solo Parent Leave |
-| | DocumentAfterDays | int | | Document needed from this many working days (Sick 3, Maternity 1, Paternity 1) |
-| | DocumentName | varchar(60) | | Medical certificate (Sick, Maternity), Child's birth certificate (Paternity) |
+| **user_account** | USER_ID | varchar(255) | PK | ApplicationUser.Id |
+|  | USER_EMP_NUMBER | varchar(20) |  | ApplicationUser.EmployeeNumber |
+|  | ACCT_STATUS_ID | int(11) | FK → account_status.ACCT_STATUS_ID | ApplicationUser.AccountStatusId |
+|  | USER_EMAIL | varchar(256) |  | ApplicationUser.Email |
+|  | USER_PASSWORD_HASH | longtext, |  | ApplicationUser.PasswordHash |
+|  | USER_FNAME | longtext |  | ApplicationUser.FirstName |
+|  | USER_LNAME | longtext |  | ApplicationUser.LastName |
+|  | USER_PHONE | longtext, |  | ApplicationUser.PhoneNumber |
+|  | USER_IS_ACTIVE | tinyint(1) |  | ApplicationUser.IsActive |
+|  | DATE_REGISTERED | datetime(6) |  | ApplicationUser.DateRegistered |
+|  | USER_NAME | varchar(256) |  | ApplicationUser.UserName |
+|  | USER_NORMALIZED_NAME | varchar(256) | Unique | ApplicationUser.NormalizedUserName |
+|  | USER_NORMALIZED_EMAIL | varchar(256) |  | ApplicationUser.NormalizedEmail |
+|  | USER_EMAIL_CONFIRMED | tinyint(1) |  | ApplicationUser.EmailConfirmed |
+|  | USER_SECURITY_STAMP | longtext, |  | ApplicationUser.SecurityStamp |
+|  | USER_CONCURRENCY_STAMP | longtext, |  | ApplicationUser.ConcurrencyStamp |
+|  | USER_PHONE_CONFIRMED | tinyint(1) |  | ApplicationUser.PhoneNumberConfirmed |
+|  | USER_TWO_FACTOR_ENABLED | tinyint(1) |  | ApplicationUser.TwoFactorEnabled |
+|  | USER_LOCKOUT_END | datetime(6) |  | ApplicationUser.LockoutEnd |
+|  | USER_LOCKOUT_ENABLED | tinyint(1) |  | ApplicationUser.LockoutEnabled |
+|  | USER_FAILED_COUNT | int(11) |  | ApplicationUser.AccessFailedCount |
+| **role** | ROLE_ID | varchar(255) | PK | IdentityRole.Id |
+|  | ROLE_NAME | varchar(256) |  | IdentityRole.Name |
+|  | ROLE_NORMALIZED_NAME | varchar(256) | Unique | IdentityRole.NormalizedName |
+|  | ROLE_CONCURRENCY_STAMP | longtext, |  | IdentityRole.ConcurrencyStamp |
+| **user_role** | USER_ID | varchar(255) | PK, FK → user_account.USER_ID | IdentityUserRole<string>.UserId |
+|  | ROLE_ID | varchar(255) | PK, FK → role.ROLE_ID | IdentityUserRole<string>.RoleId |
+| **account_status** | ACCT_STATUS_ID | int(11) | PK | AccountStatus.Id |
+|  | ACCT_STATUS_NAME | varchar(20) | Unique | AccountStatus.Name |
+| **user_preference** | PREF_ID | int(11) | PK | UserPreference.Id |
+|  | USER_ID | varchar(255) | FK → user_account.USER_ID | UserPreference.UserId |
+|  | PREF_NAME | varchar(50) |  | UserPreference.Name |
+|  | PREF_VALUE | varchar(100) |  | UserPreference.Value |
+| **contact_message** | MSG_ID | int(11) | PK | ContactMessage.Id |
+|  | SENDER_USER_ID | varchar(255) | FK → user_account.USER_ID | ContactMessage.SenderUserId |
+|  | SENDER_NAME | varchar(100) |  | ContactMessage.SenderName |
+|  | SENDER_EMAIL | varchar(256) |  | ContactMessage.SenderEmail |
+|  | MSG_TOPIC | varchar(20) |  | ContactMessage.Topic |
+|  | MSG_SENT_TO_ROLE | varchar(20) |  | ContactMessage.SentToRole |
+|  | MSG_BODY | varchar(1000) |  | ContactMessage.Body |
+|  | MSG_SENT_AT | datetime(6) |  | ContactMessage.SentAt |
+| **contact_reply** | REPLY_ID | int(11) | PK | ContactReply.Id |
+|  | MSG_ID | int(11) | FK → contact_message.MSG_ID | ContactReply.ContactMessageId |
+|  | REPLIED_BY_ID | varchar(255) | FK → user_account.USER_ID | ContactReply.RepliedById |
+|  | REPLY_BODY | varchar(1000) |  | ContactReply.Body |
+|  | REPLY_DATE | datetime(6) |  | ContactReply.RepliedAt |
+| **employee** | EMP_ID | int(11) | PK | Employee.Id |
+|  | USER_ID | varchar(255) | FK → user_account.USER_ID | Employee.ApplicationUserId |
+|  | DEPT_ID | int(11) | FK → department.DEPT_ID | Employee.DepartmentId |
+|  | EMP_POSITION | varchar(100) | FK → position.POS_NAME | Employee.Position |
+|  | CIVIL_STATUS_ID | int(11) | FK → civil_status.CIVIL_STATUS_ID | Employee.CivilStatusId |
+|  | EMP_FNAME | varchar(50) |  | Employee.FirstName |
+|  | EMP_LNAME | varchar(50) |  | Employee.LastName |
+|  | EMP_EMAIL | varchar(100) |  | Employee.Email |
+|  | EMP_PHONE | varchar(20) |  | Employee.PhoneNumber |
+|  | EMP_SEX | varchar(6) |  | Employee.Sex |
+|  | EMP_IS_SOLO_PARENT | tinyint(1) |  | Employee.IsSoloParent |
+|  | EMP_HIRE_DATE | datetime(6) |  | Employee.HireDate |
+| **department** | DEPT_ID | int(11) | PK | Department.Id |
+|  | DEPT_NAME | varchar(100) |  | Department.DepartmentName |
+|  | DEPT_DESCRIPTION | varchar(250) |  | Department.Description |
+| **position** | POS_ID | int(11) | PK | Position.Id |
+|  | POS_NAME | varchar(100) | Unique | Position.Name |
+| **civil_status** | CIVIL_STATUS_ID | int(11) | PK | CivilStatus.Id |
+|  | CIVIL_STATUS_NAME | varchar(20) | Unique | CivilStatus.Name |
+| **leave_type** | LTYPE_ID | int(11) | PK | LeaveType.Id |
+|  | LTYPE_NAME | varchar(100) |  | LeaveType.LeaveName |
+|  | LTYPE_DESCRIPTION | varchar(250) |  | LeaveType.Description |
+|  | LTYPE_DEFAULT_DAYS | int(11) |  | LeaveType.DefaultDays |
+|  | LTYPE_ELIGIBLE_SEX | varchar(6) |  | LeaveType.EligibleSex |
+|  | LTYPE_MARRIED_ONLY | tinyint(1) |  | LeaveType.MarriedOnly |
+|  | LTYPE_SOLO_PARENT_ONLY | tinyint(1) |  | LeaveType.SoloParentOnly |
+|  | LTYPE_DOC_AFTER_DAYS | int(11) |  | LeaveType.DocumentAfterDays |
+|  | LTYPE_DOC_NAME | varchar(60) |  | LeaveType.DocumentName |
+| **leave_credit** | CREDIT_ID | int(11) | PK | LeaveCredit.Id |
+|  | EMP_ID | int(11) | FK → employee.EMP_ID | LeaveCredit.EmployeeId |
+|  | LTYPE_ID | int(11) | FK → leave_type.LTYPE_ID | LeaveCredit.LeaveTypeId |
+|  | CREDIT_YEAR | int(11) |  | LeaveCredit.Year |
+|  | CREDIT_DAYS | int(11) |  | LeaveCredit.Days |
+| **leave_balance** | BAL_ID | int(11) | PK | LeaveBalance.Id |
+|  | CREDIT_ID | int(11) | FK → leave_credit.CREDIT_ID, Unique | LeaveBalance.LeaveCreditId |
+|  | BAL_REMAINING_DAYS | int(11) |  | LeaveBalance.RemainingDays |
+| **leave_request** | LREQ_ID | int(11) | PK | LeaveRequest.Id |
+|  | EMP_ID | int(11) | FK → employee.EMP_ID | LeaveRequest.EmployeeId |
+|  | LTYPE_ID | int(11) | FK → leave_type.LTYPE_ID | LeaveRequest.LeaveTypeId |
+|  | STATUS_ID | int(11) | FK → request_status.STATUS_ID | LeaveRequest.StatusId |
+|  | LREQ_START_DATE | datetime(6) |  | LeaveRequest.StartDate |
+|  | LREQ_END_DATE | datetime(6) |  | LeaveRequest.EndDate |
+|  | LREQ_REASON | varchar(500) |  | LeaveRequest.Reason |
+|  | LREQ_DATE_FILED | datetime(6) |  | LeaveRequest.DateFiled |
+| **leave_document** | DOC_ID | int(11) | PK | LeaveDocument.Id |
+|  | LREQ_ID | int(11) | FK → leave_request.LREQ_ID, Unique | LeaveDocument.LeaveRequestId |
+|  | RECEIVED_BY_ID | varchar(255) | FK → user_account.USER_ID | LeaveDocument.ReceivedById |
+|  | DOC_TYPE | varchar(60) |  | LeaveDocument.DocumentType |
+|  | DOC_SUBMITTED_VIA | varchar(10) |  | LeaveDocument.SubmittedVia |
+|  | DOC_SUBMITTED_AT | datetime(6) |  | LeaveDocument.SubmittedAt |
+|  | DOC_RECEIVED_AT | datetime(6) |  | LeaveDocument.ReceivedAt |
+| **overtime_request** | OT_ID | int(11) | PK | OvertimeRequest.Id |
+|  | EMP_ID | int(11) | FK → employee.EMP_ID | OvertimeRequest.EmployeeId |
+|  | STATUS_ID | int(11) | FK → request_status.STATUS_ID | OvertimeRequest.StatusId |
+|  | OT_DATE | datetime(6) |  | OvertimeRequest.OvertimeDate |
+|  | OT_START_TIME | time(6) |  | OvertimeRequest.StartTime |
+|  | OT_END_TIME | time(6) |  | OvertimeRequest.EndTime |
+|  | OT_HOURS | decimal(65,30) |  | OvertimeRequest.Hours |
+|  | OT_REASON | varchar(500) |  | OvertimeRequest.Reason |
+|  | OT_DATE_FILED | datetime(6) |  | OvertimeRequest.DateFiled |
+| **undertime_request** | UT_ID | int(11) | PK | UnderTimeRequest.Id |
+|  | EMP_ID | int(11) | FK → employee.EMP_ID | UnderTimeRequest.EmployeeId |
+|  | STATUS_ID | int(11) | FK → request_status.STATUS_ID | UnderTimeRequest.StatusId |
+|  | UT_DATE | datetime(6) |  | UnderTimeRequest.RequestDate |
+|  | UT_START_TIME | time(6) |  | UnderTimeRequest.RequestedStartTime |
+|  | UT_END_TIME | time(6) |  | UnderTimeRequest.RequestedEndTime |
+|  | UT_REASON | varchar(500) |  | UnderTimeRequest.Reason |
+|  | UT_DATE_FILED | datetime(6) |  | UnderTimeRequest.DateFiled |
+| **request_status** | STATUS_ID | int(11) | PK | RequestStatus.Id |
+|  | STATUS_NAME | varchar(30) | Unique | RequestStatus.Name |
+| **request_history** | HIST_ID | int(11) | PK | RequestHistory.Id |
+|  | REQUEST_TYPE | varchar(10) |  | RequestHistory.RequestType |
+|  | REQUEST_ID | int(11) |  | RequestHistory.RequestId |
+|  | STATUS_ID | int(11) | FK → request_status.STATUS_ID | RequestHistory.StatusId |
+|  | ACTED_BY_ID | varchar(255) | FK → user_account.USER_ID | RequestHistory.ActedById |
+|  | REASON_ID | int(11) | FK → decision_reason.REASON_ID | RequestHistory.ReasonId |
+|  | HIST_ACTION | varchar(30) |  | RequestHistory.Action |
+|  | HIST_REMARKS | varchar(500) |  | RequestHistory.Remarks |
+|  | HIST_DATE | datetime(6) |  | RequestHistory.ActedAt |
+| **decision_reason** | REASON_ID | int(11) | PK | DecisionReason.Id |
+|  | REASON_NAME | varchar(60) | Unique | DecisionReason.Name |
+| **holiday** | HOLIDAY_ID | int(11) | PK | Holiday.Id |
+|  | HOLIDAY_DATE | date | Unique | Holiday.Date |
+|  | HOLIDAY_NAME | varchar(100) |  | Holiday.Name |
+| **app_setting** | SETTING_ID | int(11) | PK | SystemSetting.Id |
+|  | SETTING_KEY | varchar(100) | Unique | SystemSetting.SettingKey |
+|  | SETTING_VALUE | varchar(500) |  | SystemSetting.SettingValue |
+| **activity_log** | LOG_ID | int(11) | PK | ActivityLog.Id |
+|  | LOG_ACTION | varchar(100) |  | ActivityLog.Action |
+|  | LOG_DESCRIPTION | varchar(500) |  | ActivityLog.Description |
+|  | LOG_PERFORMED_BY | varchar(150) |  | ActivityLog.PerformedBy |
+|  | LOG_DATE | datetime(6) |  | ActivityLog.CreatedAt |
 
-### People and organization
-
-| Table | Column | Type | Key | Notes |
-|---|---|---|---|---|
-| **AspNetUsers** | Id | varchar(255) | PK | ASP.NET Identity user (login) |
-| | FirstName, LastName | varchar | | |
-| | EmployeeNumber | varchar(20) | | EMP-/DMH-/HR- + 6 digits, ADM-0001 |
-| | IsActive | bool | | Deactivated accounts can't log in |
-| | DateRegistered | datetime | | When the account was created (ERD: DATE_REGISTERED) |
-| | AccountStatusId | int | FK → AccountStatuses | |
-| | Email, PasswordHash, … | | | Standard Identity columns |
-| **AspNetRoles / AspNetUserRoles** | | | | Roles: Admin, HR, DepartmentHead, Employee |
-| **Departments** | Id | int | PK | |
-| | DepartmentName | varchar(100) | | |
-| | Description | varchar(250) | | |
-| **Employees** | Id | int | PK | |
-| | ApplicationUserId | varchar(255) | FK → AspNetUsers | |
-| | FirstName, LastName, Email, PhoneNumber | varchar | | |
-| | Position | varchar(100) | FK → Positions.Name | |
-| | HireDate | datetime | | |
-| | DepartmentId | int | FK → Departments | |
-| | Sex | varchar(6) | | Female / Male (leave eligibility) |
-| | CivilStatusId | int | FK → CivilStatuses | |
-| | IsSoloParent | bool | | |
-
-### Leave credits and balances
-
-| Table | Column | Type | Key | Notes |
-|---|---|---|---|---|
-| **LeaveCredits** | Id | int | PK | Days given per employee, leave type and year |
-| | EmployeeId | int | FK → Employees | Unique with LeaveTypeId + Year |
-| | LeaveTypeId | int | FK → LeaveTypes | |
-| | Year | int | | |
-| | Days | int | | |
-| **LeaveBalances** | Id | int | PK | Remaining days (one per credit) |
-| | LeaveCreditId | int | FK → LeaveCredits, unique | |
-| | RemainingDays | int | | Lowered only when HR approves a leave |
-
-### Requests and their history
-
-| Table | Column | Type | Key | Notes |
-|---|---|---|---|---|
-| **LeaveRequests** | Id | int | PK | |
-| | EmployeeId | int | FK → Employees | |
-| | LeaveTypeId | int | FK → LeaveTypes | |
-| | StartDate, EndDate | datetime | | |
-| | Reason | varchar | | |
-| | StatusId | int | FK → RequestStatuses | |
-| | DateFiled | datetime | | |
-| **OvertimeRequests** | Id, EmployeeId, OvertimeDate, StartTime, EndTime, Hours, Reason, StatusId, DateFiled | | | StatusId FK → RequestStatuses |
-| **UnderTimeRequest** | Id, EmployeeId, RequestDate, RequestedStartTime, RequestedEndTime, Reason, StatusId, DateFiled | | | StatusId FK → RequestStatuses |
-| **LeaveDocuments** | Id | int | PK | Supporting document of a leave (no file stored) |
-| | LeaveRequestId | int | FK → LeaveRequests, unique | |
-| | DocumentType | varchar(60) | | Medical certificate |
-| | SubmittedVia | varchar(10) | | Email (HR is notified) or Personal (handed to HR) |
-| | SubmittedAt | datetime | | When the employee filed it |
-| | ReceivedById | varchar(255) | FK → AspNetUsers | The HR who received the paper |
-| | ReceivedAt | datetime | | Null = not handed in yet (HR can't approve) |
-| **RequestHistories** | Id | int | PK | One row per step of a request |
-| | RequestType | varchar(10) | Index | Leave / Overtime / Undertime |
-| | RequestId | int | Index | Id in that request table |
-| | Action | varchar(30) | | Submitted, Resubmitted, Sent to HR, Recommended, Not Recommended, Approved, Rejected, Returned, Cancelled |
-| | StatusId | int | FK → RequestStatuses | Status after this step |
-| | ActedById | varchar(255) | FK → AspNetUsers (null = system) | |
-| | ReasonId | int | FK → DecisionReasons (nullable) | |
-| | Remarks | varchar(500) | | The reviewer's note |
-| | ActedAt | datetime | | |
-
-### Settings and logs
-
-| Table | Column | Type | Key | Notes |
-|---|---|---|---|---|
-| **AppSettings** (was SystemSettings) | Id | int | PK | App-wide settings |
-| | SettingKey | varchar(100) | Unique | e.g. MaxOvertimeHoursPerDay, SystemName |
-| | SettingValue | varchar(500) | | |
-| **UserPreferences** | Id | int | PK | Per-user values |
-| | UserId | varchar(255) | FK → AspNetUsers | Unique with Name |
-| | Name | varchar(50) | | DefaultPassword, NotificationsReadAt, Read:&lt;key&gt; |
-| | Value | varchar(100) | | |
-| **ContactMessages** | Id | int | PK | Sent from About & Contact |
-| | SenderUserId | varchar(255) | FK → AspNetUsers (null = no account) | |
-| | SenderName, SenderEmail | varchar | | |
-| | Topic | varchar(20) | | account, leave, bug, other |
-| | SentToRole | varchar(20) | | Admin or HR (who sees and replies) |
-| | Body | varchar(1000) | | |
-| | SentAt | datetime | | |
-| **ContactReplies** | Id | int | PK | Replies shown in the sender's Notifications |
-| | ContactMessageId | int | FK → ContactMessages | |
-| | RepliedById | varchar(255) | FK → AspNetUsers | |
-| | Body | varchar(1000) | | |
-| | RepliedAt | datetime | | |
-| **ActivityLogs** | Id, Action, Description, PerformedBy, CreatedAt | | | Audit trail of everything done in the system |
+`user_account` columns from USER_NAME to USER_FAILED_COUNT are standard ASP.NET Identity columns
+(log-in name, lockout after 5 wrong passwords, security stamps).

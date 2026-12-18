@@ -148,7 +148,7 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
             modelBuilder.Entity<AccountStatus>().HasData(
                 new AccountStatus { Id = AccountStatusIds.Pending, Name = "Pending" },
                 new AccountStatus { Id = AccountStatusIds.Approved, Name = "Approved" },
-                new AccountStatus { Id = AccountStatusIds.Declined, Name = "Declined" });
+                new AccountStatus { Id = AccountStatusIds.Rejected, Name = "Rejected" });
 
             modelBuilder.Entity<ApplicationUser>()
                 .HasOne(u => u.AccountStatusRef)

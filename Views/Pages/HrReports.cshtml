@@ -12,6 +12,109 @@
     <button type="button" class="btn btn-primary no-print" onclick="window.print()">@ShyftIcons.Get("printer")Print Report</button>
 </div>
 
+<section class="card panel" aria-labelledby="rq">
+    <div class="panel-head"><h2 id="rq">Request Report</h2></div>
+    <form method="get" action="/HR/Reports" class="form-inline no-print">
+        <div class="field">
+            <label for="r-from">From</label>
+            <input id="r-from" name="from" type="date" class="input-sm" value="@Model.From.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="field">
+            <label for="r-to">To</label>
+            <input id="r-to" name="to" type="date" class="input-sm" value="@Model.To.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="field">
+            <label for="r-dept">Department</label>
+            <select id="r-dept" name="dept" class="input-sm">
+                <option value="">All departments</option>
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.Value" selected="@(d.Value == Model.DeptId?.ToString())">@d.Text</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="r-kind">Request type</label>
+            <select id="r-kind" name="kind" class="input-sm">
+                <option value="">All types</option>
+                @foreach (var k in new[] { "Leave", "Overtime", "Undertime" })
+                {
+                    <option value="@k" selected="@(k == Model.Kind)">@k</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="r-status">Status</label>
+            <select id="r-status" name="status" class="input-sm">
+                <option value="">All statuses</option>
+                @foreach (var s in new[] { "Pending", "Approved", "Rejected", "Returned", "Cancelled" })
+                {
+                    <option value="@s" selected="@(s == Model.Status)">@s</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Generate</button>
+        <a href="/HR/Reports" class="btn btn-outline-plain">Reset</a>
+    </form>
+
+    @if (Model.FilterError != null)
+    {
+        <p class="form-error" role="alert">@Model.FilterError</p>
+    }
+
+    <p class="muted">
+        @Model.From.ToString("MMM d, yyyy") – @Model.To.ToString("MMM d, yyyy")
+        · @(Model.DeptId == null ? "All departments" : Model.Departments.First(d => d.Value == Model.DeptId.ToString()).Text)
+        · @(Model.Kind ?? "All types") · @(Model.Status ?? "All statuses")
+    </p>
+
+    @if (Model.Matches.Count == 0)
+    {
+        <p class="empty">No requests match these filters.</p>
+    }
+    else
+    {
+        <p>
+            <span class="strong">@Model.Matches.Count requests</span>
+            · <span class="badge badge-approved">@Model.MatchApproved approved</span>
+            <span class="badge badge-rejected">@Model.MatchRejected rejected</span>
+            <span class="badge badge-pending">@Model.MatchPending pending</span>
+        </p>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Employee</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Dates</th>
+                        <th scope="col">Length</th>
+                        <th scope="col">Filed</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Matches)
+                    {
+                        var shortStatus = ShyftUi.ShortStatus(r.Status);
+                        <tr>
+                            <td>@r.Id</td>
+                            <td class="strong">@r.Employee</td>
+                            <td>@r.Department</td>
+                            <td>@r.Title</td>
+                            <td>@r.When</td>
+                            <td>@r.Length</td>
+                            <td>@r.Filed.ToString("MMM d, yyyy")</td>
+                            <td><span class="badge @ShyftUi.BadgeClass(shortStatus)" title="@ShyftUi.FullStatus(r.Status)">@shortStatus</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
 <section class="section" aria-labelledby="sum">
     <h2 id="sum" class="visually-hidden">Summary</h2>
     <div class="stats-grid">

@@ -52,6 +52,16 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<EmploymentLeaveAndOvertimeManagementDbContext>()
 .AddDefaultTokenProviders();
 
+// SESSION (SRS AUTH-11): signed out after 30 minutes without activity.
+// Every page opened restarts the 30 minutes (sliding expiration), and the
+// user is sent back to the login page when it runs out.
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+    options.SlidingExpiration = true;
+    options.LoginPath = "/Account/Login";
+});
+
 // Sign-in identity without the claims tables (Shyft doesn't have them).
 builder.Services.AddScoped<
     IUserClaimsPrincipalFactory<ApplicationUser>,

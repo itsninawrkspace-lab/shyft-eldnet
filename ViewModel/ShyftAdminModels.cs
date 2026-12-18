@@ -187,6 +187,32 @@ namespace Employee_Leave_and_Overtime_Management_System.ViewModel
         public List<TypeReportRow> ByType { get; set; } = new();
         public List<DeptReportRow> ByDept { get; set; } = new();
         public List<OptionModel> ByStatus { get; set; } = new();   // Text = label, Value = count
+
+        // Request report with filters (SRS RPT-1, RPT-2)
+        public DateTime From { get; set; }
+        public DateTime To { get; set; }
+        public int? DeptId { get; set; }
+        public string? Kind { get; set; }          // Leave | Overtime | Undertime, null = all
+        public string? Status { get; set; }        // Pending | Approved | Rejected | Returned | Cancelled, null = all
+        public string? FilterError { get; set; }
+        public List<OptionModel> Departments { get; set; } = new();   // Value = id, Text = name
+        public List<ReportRequestRow> Matches { get; set; } = new();
+        public int MatchApproved { get; set; }
+        public int MatchRejected { get; set; }
+        public int MatchPending { get; set; }
+    }
+
+    public class ReportRequestRow
+    {
+        public int Id { get; set; }
+        public string Kind { get; set; } = "";
+        public string Employee { get; set; } = "";
+        public string Department { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string When { get; set; } = "";
+        public string Length { get; set; } = "";
+        public string Status { get; set; } = "";
+        public DateTime Filed { get; set; }
     }
 
     public class TypeReportRow

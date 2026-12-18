@@ -754,7 +754,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
         // REPORTS
         // =====================================================
 
-        public async Task<IActionResult> Reports()
+        public async Task<IActionResult> Reports(DateTime? from, DateTime? to, int? dept, string? kind, string? status)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
@@ -833,6 +833,51 @@ namespace Employee_Leave_and_Overtime_Management_System.Controllers
                     .Select(s => new OptionModel { Text = ShyftUi.FullStatus(s), Value = all.Count(r => r.Status == s).ToString() })
                     .ToList()
             };
+
+            // ---------- Request report with filters (SRS RPT-1, RPT-2) ----------
+            // Period: requests whose dates fall in it (default: this year).
+            model.From = (from ?? new DateTime(today.Year, 1, 1)).Date;
+            model.To = (to ?? new DateTime(today.Year, 12, 31)).Date;
+            if (model.To < model.From)
+            {
+                model.FilterError = "The end of the period must be on or after the start.";
+                (model.From, model.To) = (model.To, model.From);
+            }
+
+            model.DeptId = departments.Any(d => d.Id == dept) ? dept : null;
+            model.Kind = kind is RequestRules.Leave or RequestRules.Overtime or RequestRules.Undertime ? kind : null;
+            model.Status = status is "Pending" or LeaveStatus.Approved or LeaveStatus.Rejected
+                                  or LeaveStatus.Returned or LeaveStatus.Cancelled ? status : null;
+            model.Departments = departments
+                .Select(d => new OptionModel { Value = d.Id.ToString(), Text = d.DepartmentName }).ToList();
+
+            bool IsPending(string s) => s == LeaveStatus.PendingHead || s == LeaveStatus.PendingHR;
+            var deptNames = departments.ToDictionary(d => d.Id, d => d.DepartmentName);
+
+            var matches = all
+                .Where(r => r.From.Date <= model.To && r.To.Date >= model.From)
+                .Where(r => model.DeptId == null || r.Employee.DepartmentId == model.DeptId)
+                .Where(r => model.Kind == null || r.Kind == model.Kind)
+                .Where(r => model.Status == null ||
+                            (model.Status == "Pending" ? IsPending(r.Status) : r.Status == model.Status))
+                .OrderByDescending(r => r.Filed)
+                .ToList();
+
+            model.MatchApproved = matches.Count(r => r.Status == LeaveStatus.Approved);
+            model.MatchRejected = matches.Count(r => r.Status == LeaveStatus.Rejected);
+            model.MatchPending = matches.Count(r => IsPending(r.Status));
+            model.Matches = matches.Select(r => new ReportRequestRow
+            {
+                Id = r.Id,
+                Kind = r.Kind,
+                Employee = r.OwnerName,
+                Department = deptNames.TryGetValue(r.Employee.DepartmentId, out var dn) ? dn : "—",
+                Title = r.Title,
+                When = r.When,
+                Length = r.Length,
+                Status = r.Status,
+                Filed = r.Filed
+            }).ToList();
 
             ViewData["Shell"] = await Shell(user, "reports");
             return View("~/Views/Pages/HrReports.cshtml", model);

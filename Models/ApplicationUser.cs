@@ -19,7 +19,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
         // Set automatically for every new account.
         public DateTime DateRegistered { get; set; } = DateTime.Now;
 
-        // FK → AccountStatuses.Id (1 Pending, 2 Approved, 3 Declined).
+        // FK → AccountStatuses.Id (1 Pending, 2 Approved, 3 Rejected).
         public int AccountStatusId { get; set; } = AccountStatusIds.Approved;
         public global::Employee_Leave_and_Overtime_Management_System.Models.AccountStatus? AccountStatusRef { get; set; }
 

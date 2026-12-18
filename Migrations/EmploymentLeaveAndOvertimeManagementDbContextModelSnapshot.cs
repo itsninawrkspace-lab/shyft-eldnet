@@ -202,7 +202,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         new
                         {
                             Id = 3,
-                            Name = "Declined"
+                            Name = "Rejected"
                         });
                 });
 

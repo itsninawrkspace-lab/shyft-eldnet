@@ -18,19 +18,19 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
     {
         public const int Pending = 1;
         public const int Approved = 2;
-        public const int Declined = 3;
+        public const int Rejected = 3;   // was "Declined" (renamed to match the SRS)
 
         public static string NameOf(int id) => id switch
         {
             Pending => "Pending",
-            Declined => "Declined",
+            Rejected => "Rejected",
             _ => "Approved"
         };
 
         public static int IdOf(string? name) => name switch
         {
             "Pending" => Pending,
-            "Declined" => Declined,
+            "Rejected" or "Declined" => Rejected,
             _ => Approved
         };
     }

@@ -15,6 +15,10 @@ namespace Employee_Leave_and_Overtime_Management_System.Models
 
         public bool IsActive { get; set; } = true;
 
+        // When the account was created (ERD: USER_ACCOUNT.DATE_REGISTERED).
+        // Set automatically for every new account.
+        public DateTime DateRegistered { get; set; } = DateTime.Now;
+
         // FK → AccountStatuses.Id (1 Pending, 2 Approved, 3 Declined).
         public int AccountStatusId { get; set; } = AccountStatusIds.Approved;
         public global::Employee_Leave_and_Overtime_Management_System.Models.AccountStatus? AccountStatusRef { get; set; }

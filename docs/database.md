@@ -77,6 +77,7 @@ UnderTimeRequest (one history table for all three request types).
 | | FirstName, LastName | varchar | | |
 | | EmployeeNumber | varchar(20) | | EMP-/DMH-/HR- + 6 digits, ADM-0001 |
 | | IsActive | bool | | Deactivated accounts can't log in |
+| | DateRegistered | datetime | | When the account was created (ERD: DATE_REGISTERED) |
 | | AccountStatusId | int | FK → AccountStatuses | |
 | | Email, PasswordHash, … | | | Standard Identity columns |
 | **AspNetRoles / AspNetUserRoles** | | | | Roles: Admin, HR, DepartmentHead, Employee |

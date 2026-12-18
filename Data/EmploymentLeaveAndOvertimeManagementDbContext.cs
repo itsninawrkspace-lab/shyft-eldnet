@@ -366,6 +366,17 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
                 .HasMaxLength(500)
                 .IsRequired();
 
+            // Login columns Shyft doesn't use (no email confirmation, no text
+            // verification, no two-factor). The phone number is kept in
+            // employee.EMP_PHONE. Ignored here, so user_account has no columns for them.
+            modelBuilder.Entity<ApplicationUser>(b =>
+            {
+                b.Ignore(u => u.PhoneNumber);
+                b.Ignore(u => u.EmailConfirmed);
+                b.Ignore(u => u.PhoneNumberConfirmed);
+                b.Ignore(u => u.TwoFactorEnabled);
+            });
+
             // Table and column names follow the ERD (Data/ErdNames.cs).
             // Keep this last so it wins over any ToTable above.
             ErdNames.Apply(modelBuilder);

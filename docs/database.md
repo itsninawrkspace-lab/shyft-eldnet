@@ -56,17 +56,13 @@ The last column is the C# class and property that uses the column.
 |  | USER_PASSWORD_HASH | longtext, |  | ApplicationUser.PasswordHash |
 |  | USER_FNAME | longtext |  | ApplicationUser.FirstName |
 |  | USER_LNAME | longtext |  | ApplicationUser.LastName |
-|  | USER_PHONE | longtext, |  | ApplicationUser.PhoneNumber |
 |  | USER_IS_ACTIVE | tinyint(1) |  | ApplicationUser.IsActive |
 |  | DATE_REGISTERED | datetime(6) |  | ApplicationUser.DateRegistered |
 |  | USER_NAME | varchar(256) |  | ApplicationUser.UserName |
 |  | USER_NORMALIZED_NAME | varchar(256) | Unique | ApplicationUser.NormalizedUserName |
 |  | USER_NORMALIZED_EMAIL | varchar(256) |  | ApplicationUser.NormalizedEmail |
-|  | USER_EMAIL_CONFIRMED | tinyint(1) |  | ApplicationUser.EmailConfirmed |
 |  | USER_SECURITY_STAMP | longtext, |  | ApplicationUser.SecurityStamp |
 |  | USER_CONCURRENCY_STAMP | longtext, |  | ApplicationUser.ConcurrencyStamp |
-|  | USER_PHONE_CONFIRMED | tinyint(1) |  | ApplicationUser.PhoneNumberConfirmed |
-|  | USER_TWO_FACTOR_ENABLED | tinyint(1) |  | ApplicationUser.TwoFactorEnabled |
 |  | USER_LOCKOUT_END | datetime(6) |  | ApplicationUser.LockoutEnd |
 |  | USER_LOCKOUT_ENABLED | tinyint(1) |  | ApplicationUser.LockoutEnabled |
 |  | USER_FAILED_COUNT | int(11) |  | ApplicationUser.AccessFailedCount |
@@ -189,4 +185,5 @@ The last column is the C# class and property that uses the column.
 |  | LOG_DATE | datetime(6) |  | ActivityLog.CreatedAt |
 
 `user_account` columns from USER_NAME to USER_FAILED_COUNT are standard ASP.NET Identity columns
-(log-in name, lockout after 5 wrong passwords, security stamps).
+(log-in name, lockout after 5 wrong passwords, security stamps). Identity's email-confirmation,
+phone and two-factor columns are not used by Shyft and were removed (the phone number is in `employee.EMP_PHONE`).

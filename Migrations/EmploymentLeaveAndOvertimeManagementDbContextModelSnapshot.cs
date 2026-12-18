@@ -86,9 +86,6 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
-                    b.Property<bool>("EmailConfirmed")
-                        .HasColumnName("USER_EMAIL_CONFIRMED")
-                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("EmployeeNumber")
                         .HasColumnName("USER_EMP_NUMBER")
@@ -131,21 +128,12 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
                         .HasColumnName("USER_PASSWORD_HASH")
                         .HasColumnType("longtext");
 
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnName("USER_PHONE")
-                        .HasColumnType("longtext");
 
-                    b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnName("USER_PHONE_CONFIRMED")
-                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnName("USER_SECURITY_STAMP")
                         .HasColumnType("longtext");
 
-                    b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnName("USER_TWO_FACTOR_ENABLED")
-                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("UserName")
                         .HasColumnName("USER_NAME")

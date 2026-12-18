@@ -12,7 +12,7 @@
 <div class="page-head">
     <div>
         <h2>@Model.Title · #@Model.Id</h2>
-        <p>Filed @Model.FiledAt.ToString("MMMM d, yyyy · h:mm tt") · Reviewed by @Model.ReviewPath</p>
+        <p>Filed @Model.FiledAt.ToString(Model.FiledAt.TimeOfDay == TimeSpan.Zero ? "MMMM d, yyyy" : "MMMM d, yyyy · h:mm tt") · Reviewed by @Model.ReviewPath</p>
     </div>
     <div class="actions">
         <a href="@Model.BackUrl" class="btn btn-outline-plain">@ShyftIcons.Get("arrow-left")@Model.BackLabel</a>

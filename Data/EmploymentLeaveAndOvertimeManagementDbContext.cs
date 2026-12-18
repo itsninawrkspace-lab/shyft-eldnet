@@ -378,6 +378,16 @@ namespace EmploymentLeaveAndOvertimeManagement.Data
             });
             modelBuilder.Entity<IdentityRole>().Ignore(r => r.ConcurrencyStamp);
 
+            // Date-only columns (no time part): MySQL "date" instead of "datetime".
+            modelBuilder.Entity<ApplicationUser>().Property(u => u.DateRegistered).HasColumnType("date");
+            modelBuilder.Entity<Employee>().Property(e => e.HireDate).HasColumnType("date");
+            modelBuilder.Entity<LeaveRequest>(b =>
+            {
+                b.Property(r => r.StartDate).HasColumnType("date");
+                b.Property(r => r.EndDate).HasColumnType("date");
+                b.Property(r => r.DateFiled).HasColumnType("date");
+            });
+
             // Table and column names follow the ERD (Data/ErdNames.cs).
             // Keep this last so it wins over any ToTable above.
             ErdNames.Apply(modelBuilder);

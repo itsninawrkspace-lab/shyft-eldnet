@@ -58,7 +58,7 @@ The last column is the C# class and property that uses the column.
 |  | USER_FNAME | longtext |  | ApplicationUser.FirstName |
 |  | USER_LNAME | longtext |  | ApplicationUser.LastName |
 |  | USER_IS_ACTIVE | tinyint(1) |  | ApplicationUser.IsActive |
-|  | DATE_REGISTERED | datetime(6) |  | ApplicationUser.DateRegistered |
+|  | DATE_REGISTERED | date |  | ApplicationUser.DateRegistered |
 |  | USER_NAME | varchar(256) |  | ApplicationUser.UserName |
 |  | USER_NORMALIZED_NAME | varchar(256) | Unique | ApplicationUser.NormalizedUserName |
 |  | USER_NORMALIZED_EMAIL | varchar(256) |  | ApplicationUser.NormalizedEmail |
@@ -101,7 +101,7 @@ The last column is the C# class and property that uses the column.
 |  | EMP_PHONE | varchar(20) |  | Employee.PhoneNumber |
 |  | EMP_SEX | varchar(6) |  | Employee.Sex |
 |  | EMP_IS_SOLO_PARENT | tinyint(1) |  | Employee.IsSoloParent |
-|  | EMP_HIRE_DATE | datetime(6) |  | Employee.HireDate |
+|  | EMP_HIRE_DATE | date |  | Employee.HireDate |
 | **department** | DEPT_ID | int(11) | PK | Department.Id |
 |  | DEPT_NAME | varchar(100) |  | Department.DepartmentName |
 |  | DEPT_DESCRIPTION | varchar(250) |  | Department.Description |
@@ -130,10 +130,10 @@ The last column is the C# class and property that uses the column.
 |  | EMP_ID | int(11) | FK → employee.EMP_ID | LeaveRequest.EmployeeId |
 |  | LTYPE_ID | int(11) | FK → leave_type.LTYPE_ID | LeaveRequest.LeaveTypeId |
 |  | STATUS_ID | int(11) | FK → request_status.STATUS_ID | LeaveRequest.StatusId |
-|  | LREQ_START_DATE | datetime(6) |  | LeaveRequest.StartDate |
-|  | LREQ_END_DATE | datetime(6) |  | LeaveRequest.EndDate |
+|  | LREQ_START_DATE | date |  | LeaveRequest.StartDate |
+|  | LREQ_END_DATE | date |  | LeaveRequest.EndDate |
 |  | LREQ_REASON | varchar(500) |  | LeaveRequest.Reason |
-|  | LREQ_DATE_FILED | datetime(6) |  | LeaveRequest.DateFiled |
+|  | LREQ_DATE_FILED | date |  | LeaveRequest.DateFiled |
 | **leave_document** | DOC_ID | int(11) | PK | LeaveDocument.Id |
 |  | LREQ_ID | int(11) | FK → leave_request.LREQ_ID, Unique | LeaveDocument.LeaveRequestId |
 |  | RECEIVED_BY_ID | varchar(255) | FK → user_account.USER_ID | LeaveDocument.ReceivedById |

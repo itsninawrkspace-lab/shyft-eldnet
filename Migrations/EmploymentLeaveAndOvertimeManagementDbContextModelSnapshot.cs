@@ -75,7 +75,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("DateRegistered")
                         .HasColumnName("DATE_REGISTERED")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("date");
 
                     b.Property<string>("Email")
                         .HasColumnName("USER_EMAIL")
@@ -532,7 +532,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("HireDate")
                         .HasColumnName("EMP_HIRE_DATE")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("date");
 
                     b.Property<string>("LastName")
                         .HasColumnName("EMP_LNAME")
@@ -768,7 +768,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("DateFiled")
                         .HasColumnName("LREQ_DATE_FILED")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("date");
 
                     b.Property<int>("EmployeeId")
                         .HasColumnName("EMP_ID")
@@ -776,7 +776,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("EndDate")
                         .HasColumnName("LREQ_END_DATE")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("date");
 
                     b.Property<int>("LeaveTypeId")
                         .HasColumnName("LTYPE_ID")
@@ -790,7 +790,7 @@ namespace Employee_Leave_and_Overtime_Management_System.Migrations
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnName("LREQ_START_DATE")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("date");
 
                     b.Property<int>("StatusId")
                         .HasColumnName("STATUS_ID")
